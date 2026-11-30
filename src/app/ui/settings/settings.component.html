@@ -37,6 +37,17 @@
                         color="primary">
                     </mat-slide-toggle>
                 </div>
+                <!-- A day without intensity: no symptom (0, by default) or unknown (grey) -->
+                <div class="toggle-container missing-intensity-setting">
+                    <span class="toggle-label">
+                        {{ 'SETTINGS_MISSING_INTENSITY_AS_ZERO' | transloco }}
+                        <mat-icon class="help-icon-inline missing-intensity-help-button" role="button"
+                            [attr.aria-label]="'HELP' | transloco" (click)="openMissingIntensityHelp()">help_outline</mat-icon>
+                    </span>
+                    <mat-slide-toggle [(ngModel)]="missingIntensityAsZero" (change)="setMissingIntensityAsZero()"
+                        color="primary">
+                    </mat-slide-toggle>
+                </div>
             </div>
         </mat-expansion-panel>
 
@@ -200,6 +211,16 @@
                         <span class="data-text">
                             <span class="data-title">{{ 'IMPORT' | transloco }}</span>
                             <span class="data-hint">{{ 'IMPORT_HINT' | transloco }}</span>
+                        </span>
+                        <mat-icon class="data-chevron">chevron_right</mat-icon>
+                    </button>
+                    <!-- The data of before the last import, until another import replaces it (none for an empty phone) -->
+                    <button *ngIf="importSnapshot" type="button" class="data-action data-row import undo-import" matRipple
+                        (click)="openUndoImportSheet()">
+                        <span class="data-icon"><mat-icon>undo</mat-icon></span>
+                        <span class="data-text">
+                            <span class="data-title">{{ 'UNDO_IMPORT_TITLE' | transloco }}</span>
+                            <span class="data-hint">{{ 'UNDO_IMPORT_HINT' | transloco: importSnapshotDate }}</span>
                         </span>
                         <mat-icon class="data-chevron">chevron_right</mat-icon>
                     </button>

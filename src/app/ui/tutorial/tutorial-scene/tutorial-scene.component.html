@@ -579,11 +579,10 @@
                     <span class="m-tile add-demo"><mat-icon>add</mat-icon>{{ t('MANAGE_ADD_CUSTOM_TYPE') }}</span>
                 </div>
             </div>
-            <!-- V2: refresh button in the header, statistics of each entry. V1: floating refresh button, history -->
+            <!-- V2: statistics of each entry (the list is computed from the days). V1: floating refresh button, history -->
             <div class="screen page s2 med" data-anchor="list">
                 <div class="m-list-header">
                     <mat-icon>arrow_back</mat-icon><span>{{ t('MEDS_TITLE') }}</span>
-                    <mat-icon *ngIf="!classic" class="m-list-refresh">sync</mat-icon>
                 </div>
                 <div class="m-card m-entry">
                     <span class="m-bubble"><span class="svg-icon pill"></span></span>

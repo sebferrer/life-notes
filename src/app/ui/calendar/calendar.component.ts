@@ -218,7 +218,7 @@ export class CalendarComponent implements OnInit, OnDestroy {
 		// null: a target symptom which no longer exists (see organizeSymptoms)
 		symptoms.filter(symptom => symptom != null).forEach(symptom => {
 			this.pieCharts.set(symptom.key, new CalendarPieChartViewModel('doughnut', symptom.key,
-				this.globalService.getPainColors(), !!symptom.invertedScale));
+				this.globalService.getPainColors(), !!symptom.invertedScale, this.globalService.missingIntensityAsZero));
 			this.pieCharts.get(symptom.key).update(this.overviews, this.globalService.painScale);
 			this.intensitySummaries.set(symptom.key, getIntensitySummary(this.pieCharts.get(symptom.key),
 				this.overviews, symptom.key, !!symptom.invertedScale, this.globalService.painScale));

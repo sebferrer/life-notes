@@ -465,6 +465,19 @@ export class DaysService {
 		);
 	}
 
+	// The days of a backup, written in an empty database: fails when one of them can't be written
+	public importDays(days: IDay[]): Observable<null> {
+		return this.dbContext.asObservable<any[]>(this.dbContext.daysCollection.bulkDocs(days)).pipe(
+			map(results => {
+				const failed = (results || []).filter(result => result != null && result.error);
+				if (failed.length > 0) {
+					throw new Error(failed.length + ' day(s) not written: ' + JSON.stringify(failed[0]));
+				}
+				return null;
+			})
+		);
+	}
+
 	public addDays(days: IDay[]): Observable<IDay[]> {
 		return this.dbContext.asObservable(this.dbContext.daysCollection.bulkDocs(days)).pipe(
 			map(() => days)

@@ -5,12 +5,11 @@ import { MedHistoryViewModel } from 'src/app/models/med-history.view.model';
 import { MatDialog } from '@angular/material/dialog';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { IMedHistory } from 'src/app/models/med.model';
+import { IMedHistory, medLabel } from 'src/app/models/med.model';
 import { GlobalService } from 'src/app/infra/global.service';
 import { TranslocoService } from '@ngneat/transloco';
 import { MedsService } from 'src/app/infra/meds.service';
 import { DialogConfirmComponent } from '../dialog/dialog-confirm';
-import { BottomSheetConfirmComponent } from '../bottom-sheet/bottom-sheet-confirm';
 
 import { getSortOrder } from 'src/app/util/array.utils';
 import { DialogOccurrenceHistoryComponent } from '../dialog/dialog-occurrence-history';
@@ -39,17 +38,12 @@ export class MedsComponent implements OnInit {
 		private snackBar: MatSnackBar
 	) {
 		this.meds = new Array<MedHistoryViewModel>();
-		this.meds$ = new BehaviorSubject<MedHistoryViewModel[]>(new Array<MedHistoryViewModel>());
+		// null until computed from the days: the mock-up of the page meanwhile
+		this.meds$ = new BehaviorSubject<MedHistoryViewModel[]>(null);
 	}
 
 	public ngOnInit(): void {
-		this.medsService.getMeds().subscribe(
-			meds => {
-				meds.forEach(med => {
-					this.meds.push(new MedHistoryViewModel(med));
-				});
-				this.meds$.next(this.meds.sort(getSortOrder("lastEntry", true)));
-			});
+		this.refreshMedsList();
 	}
 
 	public toggleEditable(meds: MedHistoryViewModel[], med: MedHistoryViewModel): void {
@@ -102,7 +96,7 @@ export class MedsComponent implements OnInit {
 	// The history after a deletion, else the default tab of the version of the interface
 	public openOccurrenceHistory(med: MedHistoryViewModel, tab?: 'stats' | 'history'): void {
 		this.medsService.getMedOccurrences(med.key, med.quantity).subscribe(occurrences => {
-			const title = med.key + (med.quantity ? ' ' + med.quantity + ' mg' : '');
+			const title = medLabel(med.key, med.quantity);
 			const ref = this.bottomSheet.open(DialogOccurrenceHistoryComponent, {
 				panelClass: ['event-bottom-sheet', 'occurrence-history-panel'],
 				disableClose: true,
@@ -130,7 +124,8 @@ export class MedsComponent implements OnInit {
 		});
 	}
 
-	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion)
+	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion). The list is computed from the
+	// days each time now: it only reads it again, kept so that the classic interface doesn't change
 	public openRefreshDialog(): void {
 		this.dialog.open(DialogConfirmComponent, {
 			autoFocus: false,
@@ -148,25 +143,8 @@ export class MedsComponent implements OnInit {
 		});
 	}
 
-	// V2: button of the header, confirmation in a sheet
-	public openRefreshSheet(): void {
-		this.bottomSheet.open(BottomSheetConfirmComponent, {
-			panelClass: 'event-bottom-sheet',
-			data: {
-				icon: 'sync',
-				title: 'MEDS_REFRESH_DIALOG_TITLE',
-				content: ['MEDS_REFRESH_DIALOG_CONTENT_1', 'MEDS_REFRESH_DIALOG_CONTENT_2']
-			}
-		}).afterDismissed().subscribe(response => {
-			if (response == null || response.answer !== 'yes') {
-				return;
-			}
-			this.refreshMedsList();
-		});
-	}
-
 	private refreshMedsList(): void {
-		this.medsService.refreshMeds().subscribe(meds => {
+		this.medsService.getMeds().subscribe(meds => {
 			this.meds = meds.map(m => new MedHistoryViewModel(m)).sort(getSortOrder("lastEntry", true));
 			this.meds$.next(this.meds);
 		});

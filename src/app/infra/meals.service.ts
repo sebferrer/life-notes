@@ -1,21 +1,22 @@
-import { Observable, of, forkJoin } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { Injectable } from '@angular/core';
-import { DbContext } from './database';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 import { IMealHistory } from '../models/meal.model';
+import { getEntryHistories } from '../models/entry-history.model';
 import { DaysService } from '.';
 
+// The meals logged, computed from the days (see entry-history.model.ts)
 @Injectable()
 export class MealsService {
 
 	constructor(
-		private readonly dbContext: DbContext,
 		private readonly daysService: DaysService
 	) { }
 
+	// The latest first
 	public getMeals(): Observable<IMealHistory[]> {
-		return this.dbContext.asArrayObservable<IMealHistory>(
-			this.dbContext.mealsCollection.allDocs({ include_docs: true, descending: true })
+		return this.daysService.getDays().pipe(
+			map(days => getEntryHistories(days, day => day.meals))
 		);
 	}
 
@@ -24,10 +25,9 @@ export class MealsService {
 			map(days => {
 				const occurrences: { date: string, time: string, detail: string }[] = [];
 				days.forEach(day => {
-					if (day.meals == null) return;
-					day.meals.forEach(meal => {
-						if (meal.key === key) {
-							occurrences.push({ date: day.date, time: meal.time, detail: meal.detail });
+					(day.meals || []).forEach(entry => {
+						if (entry.key === key) {
+							occurrences.push({ date: day.date, time: entry.time, detail: entry.detail });
 						}
 					});
 				});
@@ -36,64 +36,7 @@ export class MealsService {
 		);
 	}
 
-	public getMeal(key: string): Observable<IMealHistory> {
-		return this.dbContext.asObservable<IMealHistory>(
-			this.dbContext.mealsCollection.get(key)
-		).pipe(
-			catchError(() => of(null))
-		);
-	}
-
-	public refreshMeals(): Observable<IMealHistory[]> {
-		return this.daysService.getDays().pipe(
-			map(days => {
-				const mealHistories = new Array<IMealHistory>();
-				days.reverse().forEach(day => {
-					if (day.meals == null) {
-						return;
-					}
-					day.meals.forEach(meal => {
-						const currentMeal =
-							mealHistories.find(mealHistory => mealHistory.key === meal.key);
-						if (currentMeal == null) {
-							mealHistories.push({ key: meal.key, occurrences: 1, lastEntry: day.date });
-						} else {
-							currentMeal.occurrences++;
-							currentMeal.lastEntry = day.date;
-						}
-					});
-				});
-				return mealHistories;
-			}),
-			switchMap(mealHistories => {
-				return this.reset().pipe(
-					switchMap(() => {
-						if (mealHistories.length === 0) {
-							return of(mealHistories);
-						}
-						const tasks = mealHistories.map(mealHistory => this.createNewMeal(mealHistory));
-						return forkJoin(tasks).pipe(map(() => mealHistories));
-					})
-				);
-			})
-		);
-	}
-
-	public addMeal(date: string, key: string): Observable<IMealHistory> {
-		return this.getMeal(key).pipe(
-			switchMap(meal => {
-				if (meal == null) {
-					return this.createNewMeal({ key, occurrences: 1, lastEntry: date });
-				} else {
-					meal.occurrences++;
-					meal.lastEntry = date;
-					return this.dbContext.asObservable(this.dbContext.mealsCollection.put(meal)).pipe(
-						map(() => meal)
-					);
-				}
-			}));
-	}
-
+	// Deletes the entries of a name, in every day
 	public deleteMealEntry(key: string): Observable<IMealHistory[]> {
 		return this.daysService.getDays().pipe(
 			switchMap(days => {
@@ -103,7 +46,7 @@ export class MealsService {
 						return;
 					}
 					const initialLength = day.meals.length;
-					day.meals = day.meals.filter(s => s.key !== key);
+					day.meals = day.meals.filter(entry => entry.key !== key);
 					if (day.meals.length !== initialLength) {
 						changedDays.push(day);
 					}
@@ -113,10 +56,11 @@ export class MealsService {
 				}
 				return this.daysService.addDays(changedDays);
 			}),
-			switchMap(() => this.refreshMeals())
+			switchMap(() => this.getMeals())
 		);
 	}
 
+	// Renames the entries of a name, in every day
 	public editMealEntry(oldKey: string, newKey: string): Observable<IMealHistory[]> {
 		return this.daysService.getDays().pipe(
 			switchMap(days => {
@@ -126,9 +70,9 @@ export class MealsService {
 						return;
 					}
 					let changed = false;
-					day.meals.forEach(meal => {
-						if (meal.key === oldKey) {
-							meal.key = newKey;
+					day.meals.forEach(entry => {
+						if (entry.key === oldKey) {
+							entry.key = newKey;
 							changed = true;
 						}
 					});
@@ -141,44 +85,7 @@ export class MealsService {
 				}
 				return this.daysService.addDays(changedDays);
 			}),
-			switchMap(() => this.refreshMeals())
-		);
-	}
-
-	public createNewMeal(meal: IMealHistory): Observable<null> {
-		const newMeal = {
-			'_id': meal.key,
-			'key': meal.key,
-			'occurrences': meal.occurrences,
-			'lastEntry': meal.lastEntry
-		};
-		return this.dbContext.asObservable(this.dbContext.mealsCollection.put(newMeal)).pipe(
-			map(() => null)
-		);
-	}
-
-	public removeMealByKey(key: string): Observable<IMealHistory> {
-		return this.getMeal(key).pipe(
-			switchMap(meal => {
-				if (meal == null) {
-					return of(null);
-				}
-				if (meal.occurrences > 1) {
-					meal.occurrences--;
-					return this.dbContext.asObservable(this.dbContext.mealsCollection.put(meal)).pipe(
-						map(() => meal)
-					);
-				} else {
-					return this.dbContext.asObservable(this.dbContext.mealsCollection.remove(meal)).pipe(
-						map(() => meal)
-					);
-				}
-			}));
-	}
-
-	public reset(): Observable<null> {
-		return this.dbContext.mealsCollection.reset().pipe(
-			map(() => null)
+			switchMap(() => this.getMeals())
 		);
 	}
 

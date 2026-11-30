@@ -1,6 +1,7 @@
 import { test, expect, Phone } from './support/phone';
 import { CorpusFile, EDGE_V1, REF, RICH_V2, V037, expectedCounts } from './support/corpus';
 import { Backup, diffDocs, summary } from './support/compare';
+import { medDoseLabel } from '../../src/app/models/med.model';
 
 // What the V2 shows of an imported backup: on the page of each day, every entry with its name, its detail and its
 // dose, in the V2 interface and in the V1 one (kept by the users of the former versions). Then every month of the
@@ -32,10 +33,12 @@ function expectedRows(day: any, backup: Backup, mode: Mode): string[] {
 			rows.push([type, norm(event.key), detail(event), ''].join(' | '));
 		}
 	}
+	// The dose since 2026-11-28 (both interfaces): "1000 mg" ("1000mg" in V1), a dose typed as a text as is ("10ml",
+	// before "10ml mg"), nothing without dose (before "Placebo mg" in V1)
 	for (const med of day.meds || []) {
 		rows.push(mode === 'v2'
-			? ['med', norm(med.key), '', med.quantity ? norm(`${med.quantity} mg`) : ''].join(' | ')
-			: ['med', norm(`${med.key} ${med.quantity ?? ''}mg`), '', ''].join(' | '));
+			? ['med', norm(med.key), '', norm(medDoseLabel(med.quantity))].join(' | ')
+			: ['med', norm(`${med.key} ${medDoseLabel(med.quantity, '')}`), '', ''].join(' | '));
 	}
 	for (const entry of day.customs || []) {
 		const title = entry.key || (customType(entry.customType) || {}).label || '';

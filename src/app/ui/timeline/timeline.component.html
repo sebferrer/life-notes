@@ -62,7 +62,7 @@
 												<div class="event-time"
 													[ngClass]="globalService.timeFormat === 'us' ? 'event-time-us' : 'event-time-eu'"
 													[innerHTML]="displayTimeHtml(content.time)"></div>
-												<div class="event-content">{{ content.key }} {{ content.quantity }}mg</div>
+												<div class="event-content">{{ content.key }} {{ content.quantity | medDose: '' }}</div>
 											</div>
 											<div *ngSwitchCase="'meal'" class="event">
 												<div class="event-time"
@@ -159,8 +159,8 @@
 										</div>
 										<span *ngSwitchCase="'symptomLog'" class="event-card-badge">
 											{{ getPainValue(content.pain) }}/{{ painScale }}</span>
-										<span *ngIf="content.type === 'med' && content.quantity" class="event-card-badge">
-											{{ content.quantity }} mg</span>
+										<span *ngIf="content.type === 'med' && (content.quantity | medDose)" class="event-card-badge">
+											{{ content.quantity | medDose }}</span>
 										<span *ngIf="content.type === 'custom' && globalService.customQuantityLabel(content)" class="event-card-badge">
 											{{ globalService.customQuantityLabel(content) }}</span>
 									</div>

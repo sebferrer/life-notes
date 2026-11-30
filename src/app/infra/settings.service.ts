@@ -63,6 +63,9 @@ export class SettingsService {
 				if (newSettings.showCorrelations != null) {
 					s.showCorrelations = newSettings.showCorrelations;
 				}
+				if (newSettings.missingIntensityAsZero != null) {
+					s.missingIntensityAsZero = newSettings.missingIntensityAsZero;
+				}
 				if (newSettings.landscapeMode != null) {
 					s.landscapeMode = newSettings.landscapeMode;
 				}
@@ -359,6 +362,18 @@ export class SettingsService {
 		));
 	}
 
+	public setMissingIntensityAsZero(asZero: boolean): Observable<ISettings> {
+		return this.queueWrite(() => this.getSettings().pipe(
+			switchMap(s => {
+				s.missingIntensityAsZero = asZero;
+				this.globalService.missingIntensityAsZero = asZero;
+				return this.dbContext.asObservable(this.dbContext.settingsCollection.put(s)).pipe(
+					map(() => s)
+				);
+			})
+		));
+	}
+
 	public setSleepChartMode(sleepChartMode: string): Observable<ISettings> {
 		return this.queueWrite(() => this.getSettings().pipe(
 			switchMap(s => {
@@ -601,6 +616,8 @@ export class SettingsService {
 					this.globalService.eventPalettes = s.eventColors;
 					// Missing in the settings saved before them: off, without writing anything
 					this.globalService.showCorrelations = s.showCorrelations;
+					// Missing: the days without intensity count as no symptom, as before this setting
+					this.globalService.missingIntensityAsZero = s.missingIntensityAsZero;
 
 					if (!changed) {
 						return of(s);

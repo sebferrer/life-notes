@@ -7,6 +7,7 @@ import { ICustomEvent } from 'src/app/models/customEvent.model';
 import { IDeleteConfirmationDetails } from '../../bottom-sheet/bottom-sheet-delete-event';
 import { GlobalService } from 'src/app/infra/global.service';
 import { IStatsIntensity } from 'src/app/models/occurrence-stats.model';
+import { medDoseLabel, medDoseValue } from 'src/app/models/med.model';
 
 export interface IOccurrence {
     date: string;
@@ -123,13 +124,13 @@ export class DialogOccurrenceHistoryComponent {
             name: this.data.title, // Title is e.g. "Doliprane 1000mg" or "Headache"
             dateLabel: this.formatDate(occ.date),
             timeLabel: this.formatTime(occ.time),
-            quantityLabel: occ.quantity ? `${occ.quantity} mg` : undefined, // Assuming mg, but maybe unit is needed? Meds usually have quantity.
+            quantityLabel: this.data.type === 'med' ? medDoseLabel(occ.quantity) || undefined : undefined,
             detail: occ.detail
         };
 
-        if (this.data.type === 'med' && this.data.quantity) {
+        if (this.data.type === 'med' && medDoseValue(this.data.quantity) != null) {
             // If the main title already contains quantity, we might duplicate it.
-            // data.title usually comes from MedsComponent: "med.key + (med.quantity ? ' ' + med.quantity + ' mg' : '')"
+            // data.title usually comes from MedsComponent: medLabel(med.key, med.quantity)
             // So itemDetails.name already has quantity.
             // But occ.quantity might be different? No, history groups by Med+Qty usually?
             // Actually, Meds are grouped by Key+Quantity.
@@ -137,8 +138,8 @@ export class DialogOccurrenceHistoryComponent {
             // Let's hide quantityLabel if it's already in name?
             // Or just show it to be explicit.
             this.itemDetails.quantityLabel = undefined; // Already in title
-        } else if (this.data.type === 'med' && occ.quantity) {
-            this.itemDetails.quantityLabel = `${occ.quantity} mg`;
+        } else if (this.data.type === 'med') {
+            this.itemDetails.quantityLabel = medDoseLabel(occ.quantity) || undefined;
         } else if (this.data.type === 'symptomLog') {
             this.itemDetails.quantityLabel = this.quantityLabel(occ) || undefined;
         } else if (this.data.type === 'custom') {

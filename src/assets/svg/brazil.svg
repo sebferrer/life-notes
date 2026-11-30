@@ -1,10 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
-<svg version="1.1" xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" viewBox="0 0 512 512">
-<defs>
-	<clipPath id="brazil-globe"><circle cx="256" cy="256" r="88"/></clipPath>
-</defs>
-<rect y="85.331" style="fill:#6DA544;" width="512" height="341.337"/>
-<polygon style="fill:#FFDA44;" points="256,114.5 468.5,256 256,397.5 43.5,256"/>
-<circle style="fill:#0052B4;" cx="256" cy="256" r="88"/>
-<path clip-path="url(#brazil-globe)" style="fill:none;stroke:#F0F0F0;stroke-width:16;" d="M150,236 C212,212 300,224 364,278"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">
+<!-- Drawn for Life Notes from the official proportions and colors of the flag (3:2 frame), not taken from an icon pack. -->
+<g transform="translate(0 10)">
+<clipPath id="br-globe"><circle cx="30" cy="20" r="10"/></clipPath>
+<rect width="60" height="40" fill="#009C3B"/>
+<polygon points="30,4.9 54.9,20 30,35.1 5.1,20" fill="#FFDF00"/>
+<circle cx="30" cy="20" r="10" fill="#002776"/>
+<circle cx="24" cy="46" r="26.75" fill="none" stroke="#FFFFFF" stroke-width="1.5" clip-path="url(#br-globe)"/>
+<rect x="0.5" y="0.5" width="59" height="39" fill="none" stroke="#000" stroke-opacity="0.15"/>
+</g>
 </svg>

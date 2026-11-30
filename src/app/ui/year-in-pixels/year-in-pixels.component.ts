@@ -139,7 +139,8 @@ export class YearInPixelsComponent implements OnInit, OnDestroy {
 		}
 		const pain = day.findSymptomPain(this.globalService.targetSymptomKey);
 		if (pain == null) {
-			// As in the calendar: no pain on a normal scale, neutral on an inverted one (e.g. a mood) where 0 is the worst
+			// As in the calendar: no pain on a normal scale, neutral on an inverted one (e.g. a mood) where 0 is the worst,
+			// or when the user keeps the days without intensity apart
 			return this.showsNoData ? 'no-data' : this.levelClass(0);
 		}
 		return this.levelClass(pain);
@@ -148,7 +149,7 @@ export class YearInPixelsComponent implements OnInit, OnDestroy {
 	// Days without data in a color of their own (see pixelClass), and so in the legend
 	public get showsNoData(): boolean {
 		const key = this.globalService.targetSymptomKey;
-		return key == null || key === '' || this.globalService.isScaleInverted(key);
+		return key == null || key === '' || !this.globalService.isMissingIntensityZero(key);
 	}
 
 	// Reversed with the scale of the symptom

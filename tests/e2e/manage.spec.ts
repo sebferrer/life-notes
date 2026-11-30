@@ -294,8 +294,8 @@ test('the list of the meals is built from the days the first time', async ({ app
 		.toHaveText('2 fois');
 });
 
-// The lists of medications, notes and sports are kept apart from the days: they are rebuilt from the header
-test('a list is refreshed from its header, e.g. after an import', async ({ app, page }) => {
+// The lists are computed from the days: right after an import, or an entry edited in the timeline, without any refresh
+test('a list follows the days: after an import, or an entry edited in the timeline', async ({ app, page }) => {
 	await app.start();
 	await app.goToTimeline();
 	await app.addEvent('med', { key: 'Doliprane', quantity: '1000' });
@@ -310,18 +310,87 @@ test('a list is refreshed from its header, e.g. after an import', async ({ app, 
 	});
 
 	await app.goToManage('med');
-	const meta = page.locator('.manage-item .manage-item-meta').first();
-	await expect(meta).toContainText('1 fois');
-	// The confirmation is a sheet: its cross closes it without refreshing
-	const confirm = page.locator('.confirm-sheet');
-	await page.locator('.manage-list-header .manage-list-refresh').click();
-	await expect(confirm.locator('.title')).toHaveText('Actualiser vos médicaments');
-	await expect(page.locator('mat-dialog-container')).toHaveCount(0);
-	await confirm.locator('.sheet-close-button').click();
+	await expect(page.locator('.manage-list-header .manage-list-refresh')).toHaveCount(0);
+	await expect(page.locator('.manage-item .manage-item-meta').first()).toContainText('2 fois');
+
+	// Renamed in the timeline: the list follows
+	await app.goToTimeline();
+	await app.eventRows(TODAY, 'med').click();
+	await page.locator('.edit-button').click();
+	const sheet = page.locator('.bottom-sheet-container.med');
+	await sheet.locator('.form-fields-group input').first().fill('Ibuprofène');
+	await page.keyboard.press('Escape');
+	await sheet.locator('.confirm-button').click();
+	await expect(app.eventRows(TODAY, 'med').locator('.event-card-title')).toHaveText('Ibuprofène');
+	await app.goToManage('med');
+	await expect(page.locator('.manage-item-title')).toHaveText(['Ibuprofène', 'Doliprane']);
+	await expect(page.locator('.manage-item .manage-item-meta').first()).toContainText('1000 mg · 1 fois');
+});
+
+// A dose is optional, typed with a comma or as a text ("10ml"): never "undefined" nor a cut name, the unit only after
+// a number, and the suggestions give the name and the dose as they were entered
+test('medication doses: none, with a comma, or a text', async ({ app, page }) => {
+	await app.start();
+	await app.goToTimeline();
+	await app.addEvent('med', { key: 'Ventoline' });
+	await app.addEvent('med', { key: 'Xanax', quantity: '0,5' });
+	await app.addEvent('med', { key: 'Sirop', quantity: '10ml' });
+	const row = (name: string) => app.eventRows(TODAY, 'med').filter({ hasText: name });
+	await expect(row('Ventoline').locator('.event-card-badge')).toHaveCount(0);
+	await expect(row('Xanax').locator('.event-card-badge')).toHaveText('0,5 mg');
+	await expect(row('Sirop').locator('.event-card-badge')).toHaveText('10ml');
+	// Its details: no quantity without dose
+	await row('Ventoline').click();
+	await expect(page.locator('app-dialog-show-event')).not.toContainText('undefined');
+	await expect(page.locator('app-dialog-show-event .med-quantity')).toHaveCount(0);
+	await page.locator('app-dialog-show-event .sheet-close-button').click();
 	await expect(page.locator('mat-bottom-sheet-container')).toHaveCount(0);
-	await expect(meta).toContainText('1 fois');
-	await page.locator('.manage-list-header .manage-list-refresh').click();
-	await confirm.locator('.confirm-button', { hasText: 'Oui' }).click();
+	await row('Xanax').click();
+	await expect(page.locator('app-dialog-show-event .med-quantity')).toHaveText(/Dose\s*0,5\s*mg/);
+	await page.locator('app-dialog-show-event .sheet-close-button').click();
 	await expect(page.locator('mat-bottom-sheet-container')).toHaveCount(0);
-	await expect(meta).toContainText('2 fois');
+
+	// The suggestions
+	await app.dayCard().locator('.add-event').click();
+	await app.addMenuEntry('Médicament').click();
+	const sheet = page.locator('.bottom-sheet-container.med');
+	const inputs = sheet.locator('.form-fields-group input');
+	await inputs.nth(0).click();
+	const option = (name: string) => page.locator('.mat-autocomplete-panel mat-option')
+		.filter({ has: page.locator('.suggestion-name', { hasText: new RegExp(`^${name}$`) }) });
+	await expect(page.locator('.mat-autocomplete-panel mat-option')).toHaveCount(3);
+	await expect(option('Ventoline').locator('.suggestion-badge')).toHaveCount(0);
+	await expect(option('Xanax').locator('.suggestion-badge')).toHaveText('0,5 mg');
+	await expect(option('Sirop').locator('.suggestion-badge')).toHaveText('10ml');
+	await option('Xanax').click();
+	await expect(inputs.nth(0)).toHaveValue('Xanax');
+	await expect(inputs.nth(1)).toHaveValue('0,5');
+	await inputs.nth(0).fill('');
+	await option('Ventoline').click();
+	await expect(inputs.nth(0)).toHaveValue('Ventoline');
+	await expect(inputs.nth(1)).toHaveValue('');
+	await sheet.locator('.sheet-close-button').click();
+	await expect(page.locator('mat-bottom-sheet-container')).toHaveCount(0);
+
+	// The list of the manage menu
+	await app.goToManage('med');
+	const item = (name: string) => page.locator('.manage-item', { has: page.locator('.manage-item-title', { hasText: name }) });
+	await expect(item('Ventoline').locator('.manage-item-meta').first()).toHaveText('1 fois');
+	await expect(item('Xanax').locator('.manage-item-meta').first()).toHaveText('0,5 mg · 1 fois');
+	await expect(item('Sirop').locator('.manage-item-meta').first()).toHaveText('10ml · 1 fois');
+
+	// Renamed from the list: without dose too, and a dose typed as a text is kept
+	const edit = page.locator('.edit-med');
+	await item('Ventoline').locator('.manage-item-actions button').nth(1).click();
+	await edit.locator('input').nth(0).fill('Ventoline 100');
+	await edit.locator('.confirm-button').click();
+	await expect(item('Ventoline 100')).toHaveCount(1);
+	await item('Sirop').locator('.manage-item-actions button').nth(1).click();
+	await expect(edit.locator('input').nth(1)).toHaveValue('10ml');
+	await edit.locator('input').nth(0).fill('Sirop toux');
+	await edit.locator('.confirm-button').click();
+	await expect(item('Sirop toux').locator('.manage-item-meta').first()).toHaveText('10ml · 1 fois');
+	await app.goToTimeline();
+	await expect(row('Sirop toux').locator('.event-card-badge')).toHaveText('10ml');
+	await expect(row('Ventoline 100').locator('.event-card-badge')).toHaveCount(0);
 });

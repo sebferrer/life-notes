@@ -37,4 +37,8 @@ export interface ISettings {
 	// V2: the buttons opening the correlations (list of symptoms, statistics of a symptom). Experimental: off unless
 	// turned on in the advanced settings, after a warning (missing: off).
 	showCorrelations?: boolean;
+	// A day without intensity of a symptom (nothing entered for it): no symptom, its value 0 and its color, as always
+	// before this setting (missing: true); or unknown (false): grey, out of the counts of the month. Never 0 on an
+	// inverted scale, where 0 is the worst value. See GlobalService.getPainColorClass.
+	missingIntensityAsZero?: boolean;
 }

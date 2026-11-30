@@ -9,18 +9,23 @@ export class CalendarPieChartViewModel extends APieChartViewModel {
 	private symptomPainMap: Map<number, number>;
 	private colorsArray: string[];
 	private invertedScale: boolean;
+	private missingAsZero: boolean;
 
+	// missingAsZero: a day without intensity counts as a day without the symptom (level 0), the default; otherwise it
+	// isn't counted (setting of the user, see GlobalService.isMissingIntensityZero). Never on an inverted scale.
 	constructor(
 		type: string,
 		symptomKey: string,
 		colors: string[],
-		invertedScale: boolean = false
+		invertedScale: boolean = false,
+		missingAsZero: boolean = true
 	) {
 		super(type);
 		this.type = type;
 		this.symptomPainMap = new Map<number, number>();
 		this.symptomKey = symptomKey;
 		this.invertedScale = invertedScale;
+		this.missingAsZero = missingAsZero && !invertedScale;
 		// One color per level, in the order of the labels (0 first)
 		this.colorsArray = colors.map((_, level) => colors[getPainColorLevel(level, invertedScale)]);
 		this.colors = [
@@ -38,8 +43,9 @@ export class CalendarPieChartViewModel extends APieChartViewModel {
 	public update(dayOverviews: DayOverviewViewModel[], painScale: number = 5): void {
 		dayOverviews.forEach(overview => {
 			const symptom = overview.symptomOverviews.find(s => s.key === this.symptomKey);
-			// A day without intensity counts as a day without pain, not as the worst value of an inverted scale
-			if (symptom == null && this.invertedScale) {
+			// A day without intensity counts as a day without pain, not as the worst value of an inverted scale, nor when
+			// the user keeps these days apart
+			if (symptom == null && !this.missingAsZero) {
 				return;
 			}
 			const symptomPain = symptom == null ? 0 : symptom.pain;

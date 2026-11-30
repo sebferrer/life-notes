@@ -100,7 +100,8 @@ export class CorrelationsComponent implements OnInit, OnDestroy {
 			}
 			// Once the spinner is drawn: the analysis takes up to a second on a phone with years of data
 			this.analysisTimeout = setTimeout(() => {
-				const analysis = analyzeCorrelations(days, this.symptoms.map(s => ({ key: s.key, invertedScale: !!s.invertedScale })));
+				const analysis = analyzeCorrelations(days, this.symptoms.map(s => ({ key: s.key, invertedScale: !!s.invertedScale,
+					missingUnknown: !this.globalService.missingIntensityAsZero })));
 				this.cards = analysis.correlations.map(correlation => this.buildCard(correlation, analysis.lastDate));
 				this.analysis = analysis;
 			}, 50);

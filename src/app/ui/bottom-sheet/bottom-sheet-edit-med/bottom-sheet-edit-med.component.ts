@@ -1,5 +1,6 @@
 import { Component, Inject, ViewEncapsulation } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { medDoseValue } from 'src/app/models/med.model';
 
 export interface IBottomSheetEditMedData {
     key: string;
@@ -27,11 +28,13 @@ export class BottomSheetEditMedComponent {
         this.bottomSheetRef.dismiss({
             answer: 'yes',
             key: this.data.key,
-            quantity: this.data.quantity
+            // No dose: none saved (an empty text, a 0)
+            quantity: medDoseValue(this.data.quantity) == null ? null : ('' + this.data.quantity).trim()
         });
     }
 
     public isValid(): boolean {
-        return this.data.key != null && this.data.key !== '' && this.data.quantity != null;
+        // The dose is optional: a medication without dose can be renamed too
+        return this.data.key != null && this.data.key.trim() !== '';
     }
 }

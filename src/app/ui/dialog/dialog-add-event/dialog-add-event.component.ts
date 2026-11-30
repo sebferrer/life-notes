@@ -18,6 +18,7 @@ import { getSortOrder } from 'src/app/util/array.utils';
 import { NgxMaterialTimepickerTheme } from 'ngx-material-timepicker';
 import { CustomTypesService } from 'src/app/infra/custom-types.service';
 import { ICustomType } from 'src/app/models/custom-type.model';
+import { medDoseLabel, medDoseValue, medLabel } from 'src/app/models/med.model';
 
 const DARK_TIMEPICKER_THEME: NgxMaterialTimepickerTheme = {
 	container: {
@@ -74,6 +75,9 @@ export class DialogAddEventComponent {
 	public filteredCustomOptions: Observable<string[]>;
 	// Last quantity of each name of the custom type, suggested with the name
 	private lastCustomQuantities = new Map<string, number>();
+	// Name and dose of each suggested medication, by its text ("Doliprane 1000 mg", "Ventoline"): never parsed back
+	// from the text, which cut the names and lost the doses without dose or with a comma ("0,5")
+	private medEntries = new Map<string, { key: string, quantity: any }>();
 	public timeFormat: number;
 	public timePicker: string;
 
@@ -116,7 +120,15 @@ export class DialogAddEventComponent {
 			this.medsService.getMeds().pipe(
 				map(meds => meds.sort(getSortOrder('lastEntry', true)))
 			).subscribe(meds => {
-				this.medsOptions = meds.map(med => med.key + " " + med.quantity + " mg");
+				this.medEntries.clear();
+				meds.filter(med => (med.key || '') !== '').forEach(med => {
+					const label = medLabel(med.key, med.quantity);
+					// The latest first: an older entry shown the same way stays behind it
+					if (!this.medEntries.has(label)) {
+						this.medEntries.set(label, { key: med.key, quantity: med.quantity });
+					}
+				});
+				this.medsOptions = Array.from(this.medEntries.keys());
 				this.filteredMedsOptions = this.myControl.valueChanges
 					.pipe(
 						startWith(this.myControl.value),
@@ -128,7 +140,7 @@ export class DialogAddEventComponent {
 			this.logsService.getLogs().pipe(
 				map(logs => logs.sort(getSortOrder('lastEntry', true)))
 			).subscribe(logs => {
-				this.logsOptions = logs.map(log => log.key);
+				this.logsOptions = logs.map(log => log.key).filter(key => (key || '') !== '');
 				this.filteredLogsOptions = this.myControl.valueChanges
 					.pipe(
 						startWith(this.myControl.value),
@@ -151,7 +163,7 @@ export class DialogAddEventComponent {
 			this.sportsService.getSports().pipe(
 				map(sports => sports.sort(getSortOrder('lastEntry', true)))
 			).subscribe(sports => {
-				this.sportsOptions = sports.map(sport => sport.key);
+				this.sportsOptions = sports.map(sport => sport.key).filter(key => (key || '') !== '');
 				this.filteredSportsOptions = this.myControl.valueChanges
 					.pipe(
 						startWith(this.myControl.value),
@@ -163,7 +175,7 @@ export class DialogAddEventComponent {
 			this.mealsService.getMeals().pipe(
 				map(meals => meals.sort(getSortOrder('lastEntry', true)))
 			).subscribe(meals => {
-				this.mealsOptions = meals.map(meal => meal.key);
+				this.mealsOptions = meals.map(meal => meal.key).filter(key => (key || '') !== '');
 				this.filteredMealsOptions = this.myControl.valueChanges
 					.pipe(
 						startWith(this.myControl.value),
@@ -173,13 +185,14 @@ export class DialogAddEventComponent {
 		}
 	}
 
+	// The name and the dose of the suggestion, the dose emptied when it has none
 	public setMed(med: string) {
-		if (this.data.type !== 'med') {
+		const entry = this.medEntries.get(med);
+		if (this.data.type !== 'med' || entry == null) {
 			return;
 		}
-		const splittedMed = med.split(" ");
-		this.data.quantity = parseFloat(splittedMed[splittedMed.length - 2]);
-		this.data.key = med.substring(0, med.length - ("" + this.data.quantity).length - 4);
+		this.data.key = entry.key;
+		this.data.quantity = medDoseValue(entry.quantity) == null ? null : entry.quantity;
 	}
 
 	public setLog(log: string) {
@@ -242,10 +255,10 @@ export class DialogAddEventComponent {
 	public suggestionParts(option: string): { name: { text: string, match: boolean }[], badge: string } {
 		let name = option;
 		let badge = '';
-		const dose = this.data.type === 'med' ? /^(.+) (\S+ mg)$/.exec(option) : null;
-		if (dose != null) {
-			name = dose[1];
-			badge = dose[2];
+		const med = this.data.type === 'med' ? this.medEntries.get(option) : null;
+		if (med != null) {
+			name = med.key;
+			badge = medDoseLabel(med.quantity);
 		}
 		const typed = ('' + (this.myControl.value || '')).trim().toLowerCase();
 		const at = typed === '' ? -1 : name.toLowerCase().indexOf(typed);

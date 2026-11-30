@@ -27,6 +27,21 @@ export class SymptomsService {
 		return this.dbContext.asObservable(this.dbContext.symptomsCollection.put(symptom));
 	}
 
+	// Every symptom replaced by these ones (backup import): the symptoms absent from them are removed. Fails when one
+	// of them can't be written.
+	public replaceSymptoms(symptoms: ISymptom[]): Observable<null> {
+		return this.dbContext.symptomsCollection.reset().pipe(
+			switchMap(() => this.dbContext.asObservable<any[]>(this.dbContext.symptomsCollection.bulkDocs(symptoms || []))),
+			map(results => {
+				const failed = (results || []).filter(result => result != null && result.error);
+				if (failed.length > 0) {
+					throw new Error(failed.length + ' symptom(s) not written: ' + JSON.stringify(failed[0]));
+				}
+				return null;
+			})
+		);
+	}
+
 	public addSymptoms(symptoms: ISymptom[]): Observable<ISymptom[]> {
 		return this.dbContext.asObservable(this.dbContext.symptomsCollection.bulkDocs(symptoms));
 	}

@@ -4,10 +4,6 @@
             <mat-icon>arrow_back</mat-icon>
         </button>
         <h1 class="manage-list-title" transloco="MEDS_TITLE"></h1>
-        <button mat-icon-button class="manage-list-refresh v2-only" (click)="openRefreshSheet()"
-            [attr.aria-label]="'REFRESH_LIST' | transloco">
-            <mat-icon>sync</mat-icon>
-        </button>
     </header>
 
     <div *ngIf="meds$ | async as meds; else loading" class="manage-list page-content-in">
@@ -18,8 +14,8 @@
             <div class="manage-item-text">
                 <div class="manage-item-title">{{ med.key }}</div>
                 <div class="manage-item-meta">
-                    <span *ngIf="med.quantity" class="manage-item-dose">{{ med.quantity }} mg</span>
-                    <span *ngIf="med.quantity">&nbsp;·&nbsp;</span>
+                    <ng-container *ngIf="med.quantity | medDose as dose"><span class="manage-item-dose">{{ dose }}</span>
+                    <span>&nbsp;·&nbsp;</span></ng-container>
                     {{ (med.occurrences === 1 ? 'OCCURRENCE_COUNT_ONE' : 'OCCURRENCE_COUNT_MANY') |
                     transloco: { count: med.occurrences } }}
                 </div>
@@ -49,8 +45,8 @@
                 <span class="svg-icon pill"></span>
             </div>
             <p>{{ 'EMPTY_MEDS_1' | transloco }}&nbsp;<mat-icon>view_day</mat-icon></p>
-            <p>{{ 'EMPTY_MEDS_2' | transloco }}&nbsp;<mat-icon class="v1-only">refresh</mat-icon><mat-icon
-                    class="v2-only">sync</mat-icon></p>
+            <!-- V1 only: its floating refresh button (V2: nothing to refresh, the list is computed from the days) -->
+            <p class="v1-only">{{ 'EMPTY_MEDS_2' | transloco }}&nbsp;<mat-icon>refresh</mat-icon></p>
         </div>
     </div>
 </div>

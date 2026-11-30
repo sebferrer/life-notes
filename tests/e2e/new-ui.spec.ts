@@ -207,7 +207,8 @@ test.describe('Versions of the interface', () => {
 		await app.setUiVersion('V2');
 		await app.goToManage('med');
 		await expect(page.locator('.manage-list-refresh-fab')).toBeHidden();
-		await expect(page.locator('.manage-list-header .manage-list-refresh')).toBeVisible();
+		// No refresh in V2: the lists are computed from the days
+		await expect(page.locator('.manage-list-header .manage-list-refresh')).toHaveCount(0);
 		await expect(historyButton.locator('mat-icon:visible')).toHaveText('insights');
 		await historyButton.click();
 		await expect(history.locator('.stats-tab')).toHaveClass(/active/);

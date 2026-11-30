@@ -65,10 +65,12 @@
                 </div>
 
                 <div *ngSwitchCase="'med'" class="info-content">
-                    <div class="med-quantity">
+                    <!-- Without dose, neither the value nor the unit -->
+                    <div *ngIf="medDose != null" class="med-quantity">
                         <span class="label">{{ t('QUANTITY') }}</span>
                         <div class="qty-group">
-                            <span class="qty">{{ data.customEvent.quantity }}</span> <span class="unit">mg</span>
+                            <span class="qty">{{ medDose.value }}</span> <span *ngIf="medDose.unit"
+                                class="unit">{{ medDose.unit }}</span>
                         </div>
                     </div>
                 </div>

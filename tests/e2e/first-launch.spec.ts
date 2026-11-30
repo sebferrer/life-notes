@@ -4,6 +4,28 @@ import { LANGUAGES } from '../../src/app/models/language.model';
 
 test.describe('First launch', () => {
 
+	// The fonts are in the app: nothing is asked to another site, the icons are drawn without network (they were
+	// shown as their names, "view_day", when Google Fonts couldn't be reached)
+	test('the app needs no network: nothing leaves it, the icons are drawn offline', async ({ app, page }) => {
+		const external: string[] = [];
+		await page.route(url => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1', route => {
+			external.push(route.request().url());
+			return route.abort();
+		});
+		await app.start();
+		await app.goToTimeline();
+		await app.goToCalendar();
+		await app.goToManage('med');
+		await app.goToSettings('Importer / Exporter');
+		await app.fontsReady();
+		expect(await page.evaluate(() => ['24px "Material Icons"', '24px "Material Icons Outlined"', '16px Roboto']
+			.map(font => (document as any).fonts.check(font)))).toEqual([true, true, true]);
+		// An icon drawn as such is square: its name in letters ("grid_view") would be much wider
+		const icon = await page.locator('#menu-icon-manage mat-icon').boundingBox();
+		expect(icon.width).toBeLessThan(icon.height * 1.5);
+		expect(external).toEqual([]);
+	});
+
 	test('the chosen language is applied and remembered', async ({ app, page }) => {
 		await app.start('fr');
 		await app.goToSettings();

@@ -149,6 +149,8 @@ export interface ICorrelationAnalysis {
 export interface ICorrelationSymptom {
 	key: string;
 	invertedScale?: boolean;
+	// A day without intensity is unknown, not a day without the symptom (setting of the user)
+	missingUnknown?: boolean;
 }
 
 interface IDayData {
@@ -240,7 +242,7 @@ function isNumber(value: any): boolean {
 }
 
 // Intensity of a symptom on a day: the overview of the day, otherwise the average of its entries. Unknown on an
-// inverted scale without any (0 is its worst value), none on a normal scale.
+// inverted scale without any (0 is its worst value), none on a normal scale unless the user keeps these days apart.
 function symptomValue(day: IDay, symptom: ICorrelationSymptom): number {
 	const overview = (day.symptomOverviews || []).find(s => s.key === symptom.key);
 	if (overview != null && isNumber(overview.pain)) {
@@ -251,7 +253,7 @@ function symptomValue(day: IDay, symptom: ICorrelationSymptom): number {
 	if (pains.length > 0) {
 		return pains.reduce((sum, pain) => sum + pain, 0) / pains.length;
 	}
-	return symptom.invertedScale ? null : 0;
+	return symptom.invertedScale || symptom.missingUnknown ? null : 0;
 }
 
 class CorrelationData {

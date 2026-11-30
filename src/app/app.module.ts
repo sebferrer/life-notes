@@ -119,6 +119,7 @@ import { ColorPickerComponent } from './ui/shared/color-picker';
 import { BottomSheetColorPickerComponent } from './ui/bottom-sheet/bottom-sheet-color-picker';
 import { NgxMaterialTimepickerModule } from 'ngx-material-timepicker';
 import { LANGUAGE_CODES } from './models/language.model';
+import { MedDosePipe } from './ui/shared/med-dose.pipe';
 
 
 @NgModule({
@@ -198,7 +199,8 @@ import { LANGUAGE_CODES } from './models/language.model';
 		SpacerItemComponent,
 		SpinnerComponent,
 		PageSkeletonComponent,
-		ColorPickerComponent
+		ColorPickerComponent,
+		MedDosePipe
 	],
 	imports: [
 		BrowserModule,

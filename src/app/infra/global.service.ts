@@ -95,14 +95,27 @@ export class GlobalService {
 	}
 
 	// Color class of an intensity of a symptom: 'default' (no pain) or 'pain-1' to 'pain-5', reversed on an
-	// inverted scale. No intensity counts as no pain, except on an inverted scale where 0 is the worst: 'none'.
+	// inverted scale. No intensity counts as no pain, except on an inverted scale where 0 is the worst, or when the
+	// user wants the days without intensity apart (missingIntensityAsZero): 'none' (grey).
 	public getPainColorClass(symptomKey: string, pain: number): string {
-		const invertedScale = this.isScaleInverted(symptomKey);
 		if (pain == null) {
-			return invertedScale ? 'none' : 'default';
+			return this.isMissingIntensityZero(symptomKey) ? 'default' : 'none';
 		}
+		const invertedScale = this.isScaleInverted(symptomKey);
 		const level = getPainColorLevel(pain, invertedScale);
 		return level === 0 ? 'default' : 'pain-' + level;
+	}
+
+	// A day without intensity of the symptom counts as no symptom (0): the default, never on an inverted scale
+	public isMissingIntensityZero(symptomKey: string): boolean {
+		return this._missingIntensityAsZero && !this.isScaleInverted(symptomKey);
+	}
+
+	// Setting of the user (Settings > Symptoms), on unless turned off
+	private _missingIntensityAsZero = true;
+	public get missingIntensityAsZero(): boolean { return this._missingIntensityAsZero; }
+	public set missingIntensityAsZero(value: boolean) {
+		this._missingIntensityAsZero = value !== false;
 	}
 
 	public loadSymptoms(): Observable<ISymptom[]> {
@@ -197,8 +210,9 @@ export class GlobalService {
 	// the former versions so as not to confuse them. Every difference is behind this setting: the templates test
 	// isUiV1, the styles use the v1-only and v2-only classes (see styles.scss). In V1:
 	// - timeline, day view and calendar in their original design, and the tutorial illustrations with them
-	// - refresh button of the manage lists floating at the bottom of the page instead of in the header, its
-	//   confirmation in a dialog instead of a sheet
+	// - refresh button of the manage lists floating at the bottom of the page, its confirmation in a dialog, and the
+	//   sentence about it when a list is empty (V2: none, the lists are computed from the days; in V1 it only reads
+	//   them again, kept so that the classic interface doesn't change)
 	// - history of an event opened on its list rather than on its statistics
 	// - no cross on the sheets that had none before the V2
 	// - tiles of the manage menu in their former order (symptoms, medications, notes, sports), the meals after them
@@ -217,7 +231,8 @@ export class GlobalService {
 	//   default: once turned on in the advanced settings, a button at the end of the header of the list opens them, the
 	//   statistics of a symptom too)
 	// - Import / Export section of the settings as a plain list (V2: where the data is in a banner, the backup as two
-	//   tiles and the import under them, then the PDF and CSV exports, each with the icon tile of its color)
+	//   tiles and the import under them, then the PDF and CSV exports, each with the icon tile of its color); no row
+	//   undoing the last import (V2: under the import, as long as there is a copy of the data of before it)
 	// - no share of the year as an image on Year in Pixels (V2: a button at the end of its header, when a symptom has
 	//   intensities in the year)
 	// - no foldable grid of icons in the editor of a custom type: every icon at once (V2: its first rows, the others

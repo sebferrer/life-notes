@@ -4,10 +4,6 @@
             <mat-icon>arrow_back</mat-icon>
         </button>
         <h1 class="manage-list-title" transloco="MEALS_TITLE"></h1>
-        <button mat-icon-button class="manage-list-refresh v2-only" (click)="openRefreshSheet()"
-            [attr.aria-label]="'REFRESH_LIST' | transloco">
-            <mat-icon>sync</mat-icon>
-        </button>
     </header>
 
     <div *ngIf="meals$ | async as meals; else loading" class="manage-list page-content-in">
@@ -47,8 +43,8 @@
                 <span class="svg-icon meal"></span>
             </div>
             <p>{{ 'EMPTY_MEALS_1' | transloco }}&nbsp;<mat-icon>view_day</mat-icon></p>
-            <p>{{ 'EMPTY_MEALS_2' | transloco }}&nbsp;<mat-icon class="v1-only">refresh</mat-icon><mat-icon
-                    class="v2-only">sync</mat-icon></p>
+            <!-- V1 only: its floating refresh button (V2: nothing to refresh, the list is computed from the days) -->
+            <p class="v1-only">{{ 'EMPTY_MEALS_2' | transloco }}&nbsp;<mat-icon>refresh</mat-icon></p>
         </div>
     </div>
 </div>

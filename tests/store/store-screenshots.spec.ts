@@ -176,13 +176,6 @@ for (const lang of LANGS) {
 		// Not restored by a backup: French calendars start on Monday
 		await app.goToSettings(t('SETTINGS_APPEARANCE_TITLE'));
 		await app.setToggle(t('SETTINGS_CALENDAR_START_SUNDAY_LABEL'), lang === 'en');
-		// The lists of medications, notes and sports are rebuilt from the imported days
-		for (const tile of ['med', 'log', 'sport'] as const) {
-			await app.goToManage(tile);
-			await page.locator('.manage-list-header .manage-list-refresh').click();
-			await page.locator('.confirm-sheet .confirm-button').click();
-			await expect(page.locator('.manage-item').first()).toBeVisible();
-		}
 
 		for (const theme of PDF_ONLY ? [] : ['light', 'dark']) {
 			await setDarkMode(theme === 'dark');
