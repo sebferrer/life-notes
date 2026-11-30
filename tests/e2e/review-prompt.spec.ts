@@ -93,11 +93,9 @@ test.describe('Rating the app', () => {
 		await app.settingsPanel('À propos').locator('mat-list-option', { hasText: 'En savoir plus' }).click();
 		const rateButton = page.locator('app-about .rate-button');
 		await expect(rateButton).toHaveText(/Noter l'application/);
-		// Next to the coffee, on the same line
-		const coffeeButton = page.locator('app-about .kofi-button:not(.rate-button)');
-		const [rateBox, coffeeBox] = [await rateButton.boundingBox(), await coffeeButton.boundingBox()];
-		expect(Math.abs(rateBox.y - coffeeBox.y)).toBeLessThan(1);
-		expect(rateBox.x).toBeLessThan(coffeeBox.x);
+		// Alone: never a donation link next to it (Google Play forbids payments outside its own billing)
+		await expect(page.locator('app-about button')).toHaveCount(1);
+		await expect(page.locator('app-about')).not.toContainText(/café|coffee/i);
 
 		await rateButton.click();
 		await expect.poll(() => openedUrls(page)).toEqual([STORE_URL]);
