@@ -42,6 +42,16 @@ test.describe('Intensities of a symptom in the month', () => {
 		expect(head.total).toBe(5);
 	});
 
+	// Setting of the user: the days without value kept apart, not counted as no pain (the day at 0 still is)
+	test('leaves the days without value out when the user keeps them apart', () => {
+		const chart = new CalendarPieChartViewModel('doughnut', 'head', COLORS, false, false);
+		chart.update(DAYS, 10);
+		const head = getIntensitySummary(chart, DAYS, 'head', false, 10);
+		expect(head.segments.map(s => [s.label, s.days])).toEqual([['0', 1], ['3-4', 2], ['9-10', 1]]);
+		expect(head.total).toBe(4);
+		expect(head.days).toBe(3);
+	});
+
 	test('sums up the days with the symptom, their average and the highest value on the scale of the settings', () => {
 		const head = summary('head', DAYS, false, 10);
 		expect(head.days).toBe(3);

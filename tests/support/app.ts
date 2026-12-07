@@ -56,10 +56,8 @@ export const FORMER_VERSION_SETTINGS = {
 };
 
 // Console errors that don't come from the app
-const IGNORED_CONSOLE_ERRORS: RegExp[] = [
-	// Google Fonts unreachable (offline runs): the icons are then drawn with their names, the tests still pass
-	/fonts\.(googleapis|gstatic)\.com/
-];
+// (none: the fonts are in the app since 2026-11-28, it asks nothing to Google Fonts anymore)
+const IGNORED_CONSOLE_ERRORS: RegExp[] = [];
 
 // Actions of a user in the app, in French unless said otherwise
 export class App {

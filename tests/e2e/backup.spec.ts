@@ -47,6 +47,77 @@ test.describe('Backups', () => {
 		});
 	});
 
+	// A copy of the data is made before an import: it can be put back from the Import / Export section (V2)
+	test('an import can be undone from the Import / Export section', async ({ app, page }) => {
+		const { content } = await app.exportBackup();
+		await app.goToTimeline();
+		await app.addEvent('log', { key: 'Avant l\'import' });
+		const undoRow = page.locator('.undo-import');
+
+		await app.importBackup(jsonFile('backup.json', content));
+		await expect(undoRow).toHaveCount(0);
+		await page.locator('.import-confirm .confirm-button').click();
+		// The message keeps its button "Fermer": an "Annuler" there would be tapped by habit
+		const snackBar = page.locator('simple-snack-bar');
+		await expect(snackBar).toContainText('Les données ont été importées avec succès');
+		await expect(snackBar.locator('button')).toHaveText('Fermer');
+		await expect(undoRow).toContainText('Revenir à vos données d\'avant l\'import du 18 mars 2026');
+		await app.afterImport(async () => {
+			await expect(app.eventRows(TODAY, 'log')).toHaveCount(0, { timeout: 1000 });
+		});
+
+		// Still there later, confirmed in a sheet which warns about the entries made since
+		await app.goToSettings('Importer / Exporter');
+		await undoRow.click();
+		const confirm = page.locator('.confirm-sheet');
+		await expect(confirm.locator('.title')).toHaveText('Annuler le dernier import');
+		await expect(confirm).toContainText('Ce que vous avez saisi depuis cet import sera perdu');
+		await confirm.locator('.confirm-button').click();
+		await expect(snackBar.filter({ hasText: 'Vos données d\'avant l\'import sont de retour' })).toBeVisible();
+		await expect(undoRow).toHaveCount(0);
+		await app.afterImport(async () => {
+			await expect(app.eventRows(TODAY, 'log').locator('.event-card-title')).toHaveText('Avant l\'import', { timeout: 1000 });
+			await expect(app.eventRows(TODAY, 'med')).toHaveCount(1, { timeout: 1000 });
+		});
+		// Once put back, nothing more to undo, even after a restart
+		await app.reload();
+		await app.goToSettings('Importer / Exporter');
+		await expect(page.locator('.data-row.import').first()).toBeVisible();
+		await expect(undoRow).toHaveCount(0);
+	});
+
+	// The symptoms become the ones of the backup: those of the phone absent from it are removed
+	test('an import replaces the symptoms', async ({ app, page }) => {
+		const { content } = await app.exportBackup();
+		await app.addSymptom('Ventre');
+		await app.importBackup(jsonFile('backup.json', content));
+		await page.locator('.import-confirm .confirm-button').click();
+		await expect(page.locator('simple-snack-bar')).toContainText('Les données ont été importées avec succès');
+		await app.goToManage('symptomLog');
+		await expect(page.locator('.symptom-card:not(.add-card) .symptom-label')).toHaveText(['Tête']);
+	});
+
+	// A backup that can't be written to the end (here a day with an id the database refuses): the data of before is
+	// put back, and the failure said
+	test('an import which fails puts the data of before back', async ({ app, page }) => {
+		const { content } = await app.exportBackup();
+		const broken = { ...content, days: [...content.days, { ...content.days[0], _id: '_not-a-day', _rev: undefined }] };
+		await app.goToTimeline();
+		await app.addEvent('log', { key: 'Gardée' });
+		await app.importBackup(jsonFile('backup.json', broken));
+		await page.locator('.import-confirm .confirm-button').click();
+		await expect(page.locator('.import-error')).toContainText(
+			'L\'import n\'a pas pu aller jusqu\'au bout. Vos données d\'avant l\'import ont été remises.');
+		await page.locator('.import-error .confirm-button').click();
+		await expect(page.locator('simple-snack-bar')).toHaveCount(0);
+		await app.afterImport(async () => {
+			await expect(app.eventRows(TODAY, 'log').locator('.event-card-title')).toHaveText('Gardée', { timeout: 1000 });
+			await expect(app.eventRows(TODAY, 'med')).toHaveCount(1, { timeout: 1000 });
+		});
+		await app.goToManage('symptomLog');
+		await expect(page.locator('.symptom-card:not(.add-card) .symptom-label')).toHaveText(['Tête']);
+	});
+
 	test('a backup moves the data and the settings to another phone', async ({ app, browser }) => {
 		await app.goToSettings('Apparence');
 		await app.setToggle('Mode sombre', true);
@@ -64,6 +135,10 @@ test.describe('Backups', () => {
 		});
 		await expect(page.locator('#menu-icon-target-symptom .targetSymptomKey')).toHaveText('Tête');
 		await expect(page.locator('body')).toHaveClass(/dark-theme/);
+		// The new phone had nothing: no copy of before the import, so nothing to undo
+		await other.goToSettings('Importer / Exporter');
+		await expect(page.locator('.data-row.import').first()).toBeVisible();
+		await expect(page.locator('.undo-import')).toHaveCount(0);
 		await otherPhone.close();
 	});
 

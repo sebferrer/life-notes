@@ -14,7 +14,8 @@ export interface IIntensitySegment {
 export interface IIntensitySummary {
 	// Levels having at least one day
 	segments: IIntensitySegment[];
-	// Days counted: every day of the month, only the days with a value on an inverted scale
+	// Days counted: every day of the month, only the days with a value on an inverted scale (or when the days without
+	// intensity are kept apart, see CalendarPieChartViewModel)
 	total: number;
 	// Days with the symptom (intensity above 0), days with a value on an inverted scale
 	days: number;

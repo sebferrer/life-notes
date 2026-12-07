@@ -191,6 +191,44 @@ test.describe('Day view and calendar', () => {
 		await expect(page.locator('.intensities-card app-intensity-ring')).toHaveCount(1);
 		await expect(page.locator('app-pie-chart')).toHaveCount(0);
 	});
+
+	// By default a day without intensity is a day without the symptom (the ring above counts the 28 other days at 0).
+	// Turned off in the settings: unknown, grey, out of the counts of the month.
+	test('the days without intensity can be kept apart, in grey', async ({ app, page }) => {
+		await app.setDayIntensity(4);
+		await app.addEvent('log', { key: 'Note' }, YESTERDAY);
+		const dot = (date: string) => app.dayCard(date).locator('.day-card-overview mat-icon');
+		await expect(dot(YESTERDAY)).toHaveClass(/color-default/);
+
+		await app.goToSettings('Symptômes');
+		await page.locator('.missing-intensity-help-button').click();
+		const help = page.locator('.bottom-sheet-container.info');
+		await expect(help.locator('.title')).toHaveText('Les jours non renseignés');
+		await expect(help).toContainText('Désactivé : ces jours restent gris');
+		await help.locator('.confirm-button').click();
+		await expect(help).toBeHidden();
+		await app.setToggle('Compter les jours non renseignés comme sans symptôme', false);
+
+		await app.goToTimeline();
+		await expect(dot(YESTERDAY)).toHaveClass(/color-none/);
+		await expect(dot(TODAY)).toHaveClass(/color-pain-2/);
+		await app.goToCalendar();
+		const days = page.locator('.day-cell:not(.empty)');
+		await expect(days.nth(16)).toHaveClass(/color-none/);
+		await expect(days.nth(17)).toHaveClass(/color-pain-2/);
+		const ring = page.locator('.intensities-card app-intensity-ring');
+		await expect(ring.locator('.ring')).toHaveAttribute('aria-label', 'Tête : Intensité 3-4 : 1 jour');
+		await expect(ring.locator('.ring-value')).toHaveText('1j');
+		// Year in Pixels: the days without data in a color of their own, in the legend
+		await page.locator('.year-in-pixels-button').click();
+		await expect(page.locator('.legend')).toContainText('Pas de donnée');
+
+		// Kept after a restart
+		await app.reload();
+		await app.goToSettings('Symptômes');
+		await expect(app.settingsToggle('Compter les jours non renseignés comme sans symptôme').locator('input'))
+			.not.toBeChecked();
+	});
 });
 
 test('the day view of a date without data is empty but usable', async ({ app, page }) => {

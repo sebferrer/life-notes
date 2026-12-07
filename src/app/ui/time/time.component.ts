@@ -152,19 +152,7 @@ export abstract class ATimeComponent {
 			// The end of a task: the moment of the invitation to rate the app, if it is due (shown once)
 			this.reviewService.onEventAdded(event);
 		});
-
-		if (response.type === 'med') {
-			this.medsService.addMed(date, response.key, response.quantity).subscribe(() => { });
-		}
-		else if (response.type === 'log') {
-			this.logsService.addLog(date, response.key).subscribe(() => { });
-		}
-		else if (response.type === 'sport') {
-			this.sportsService.addSport(date, response.key).subscribe(() => { });
-		}
-		else if (response.type === 'meal') {
-			this.mealsService.addMeal(date, response.key).subscribe(() => { });
-		}
+		// The lists of the manage menu and the suggestions are computed from the days: nothing else to update
 	}
 
 	public openDeleteDialog(date: string, customEvent: ICustomEvent): void {
@@ -180,18 +168,6 @@ export abstract class ATimeComponent {
 				return;
 			}
 			this.daysService.deleteDeepEvent(date, customEvent).subscribe(day => { this.updateCallback(day); });
-			if (customEvent.type === 'med') {
-				this.medsService.removeMedByKey(customEvent.key, customEvent.quantity).subscribe(() => { });
-			}
-			else if (customEvent.type === 'log') {
-				this.logsService.removeLogByKey(customEvent.key).subscribe(() => { });
-			}
-			else if (customEvent.type === 'sport') {
-				this.sportsService.removeSportByKey(customEvent.key).subscribe(() => { });
-			}
-			else if (customEvent.type === 'meal') {
-				this.mealsService.removeMealByKey(customEvent.key).subscribe(() => { });
-			}
 			/*this.snackBar.open(this.translocoService.translate('TIMELINE_DELETE_EVENT_SNACKBAR',
 				{ type: this.translocoService.translate(customEvent.type) }), 'Close',
 				{ duration: 2000 });*/

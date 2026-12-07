@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { DaysService } from './days.service';
 import { getDetailedDate } from 'src/app/util/date.utils';
-import { Observable, of, from } from 'rxjs';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { Observable, of, from, throwError } from 'rxjs';
+import { map, switchMap, catchError, tap } from 'rxjs/operators';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
@@ -13,6 +13,8 @@ import { SettingsService } from './settings.service';
 import { IBackup } from '../models/backup.model';
 import { GlobalService } from './global.service';
 import { CustomTypesService } from './custom-types.service';
+import { DbContext } from './database';
+import { ISettings } from '../models/settings.model';
 import { TranslocoService } from '@ngneat/transloco';
 import * as moment from 'moment';
 import { saveAs } from 'file-saver';
@@ -24,6 +26,15 @@ export const PDF_REPORT_WIDTH = 800;
 const PDF_PAGE_HEIGHT = PDF_REPORT_WIDTH * 297 / 210;
 // Space kept at the top and the bottom of the pages of the modern report
 const PDF_PAGE_MARGIN = 40;
+
+// The data as it was before the last import (a backup, as text), kept until the next import to undo it
+interface IImportSnapshot {
+	_id: string;
+	// ISO date of the import
+	date: string;
+	backup: string;
+}
+const IMPORT_SNAPSHOT_ID = 'snapshot';
 
 @Injectable({
 	providedIn: 'root'
@@ -43,7 +54,8 @@ export class ImporterExporterService {
 		private settingsService: SettingsService,
 		private backupService: BackupService,
 		private customTypesService: CustomTypesService,
-		private translocoService: TranslocoService
+		private translocoService: TranslocoService,
+		private dbContext: DbContext
 	) { }
 
 	private getBackupFile(isAuto: boolean): Observable<string> {
@@ -53,58 +65,112 @@ export class ImporterExporterService {
 		);
 	}
 
-	public loadContent(content: string): void {
-		const backupJsonObj = JSON.parse(content);
-		const daysJsonArr = backupJsonObj.days;
-		const symptomsJsonArr = backupJsonObj.symptoms;
-		const settingsJsonOnj = backupJsonObj.settings;
-
-		daysJsonArr.map(day => day.detailedDate = getDetailedDate(moment(day.date).format('YYYY-MM-DD')));
-		this.daysService.addDays(daysJsonArr).subscribe(() => { });
-		this.symptomsService.addSymptoms(symptomsJsonArr).subscribe(() => {
-			this.globalService.loadSymptoms().subscribe(() => { });
-		});
-		// The types of the backup replace the current ones (see importCustomTypes for the backups without types)
-		this.customTypesService.importCustomTypes(backupJsonObj.customTypes, daysJsonArr).subscribe(() => { });
-		this.settingsService.editSettings(settingsJsonOnj).subscribe(settings => {
-			this.globalService.language = settingsJsonOnj.language;
-			this.globalService.targetSymptomKey = settingsJsonOnj.targetSymptomKey;
-			this.globalService.darkMode = settings.darkMode;
-			this.globalService.landscapeMode = settings.landscapeMode;
-			this.globalService.uiVersion = settings.uiVersion;
-			this.globalService.sleepChartMode = settings.sleepChartMode;
-			this.globalService.showCorrelations = settings.showCorrelations;
-			this.globalService.eventPalettes = settings.eventColors;
-			this.translocoService.setActiveLang(settingsJsonOnj.language);
-		});
+	// Every data of the phone replaced by the one of a backup (days, symptoms, types, settings), after a copy of the
+	// current data: if a step fails, that copy is put back and the import fails. Once done, undoImport() can still put
+	// it back: the copy is kept until the next import (none when the phone was empty). Completes once all is written.
+	public importBackup(content: string): Observable<null> {
+		return this.backupService.getBackup().pipe(
+			switchMap(current => this.saveImportSnapshot(current).pipe(map(() => current))),
+			switchMap(current => this.replaceData(content).pipe(
+				catchError(error => {
+					this.debug += 'IMPORT DATA --> ' + error;
+					// The data of before put back, then the failure reported (restoreFailed: not even put back)
+					return this.replaceData(JSON.stringify(current)).pipe(
+						catchError(restoreError => {
+							this.debug += 'IMPORT DATA, RESTORE --> ' + restoreError;
+							return throwError({ restoreFailed: true, error });
+						}),
+						switchMap(() => throwError(error))
+					);
+				})
+			))
+		);
 	}
 
-	public importDataWeb(event: any): Observable<null> {
-		const selectedFile = event.target.files[0];
-		const reader = new FileReader();
+	// The copy of the data made before the last import: its date, null without any
+	public getImportSnapshot(): Observable<{ date: string }> {
+		return from(this.dbContext.importSnapshotCollection.get<IImportSnapshot>(IMPORT_SNAPSHOT_ID)).pipe(
+			map(snapshot => ({ date: snapshot.date })),
+			catchError(() => of(null))
+		);
+	}
 
-		reader.onload = (readerLoadEvent: any) => {
-			const fileContent = readerLoadEvent.target.result;
+	// Puts the data of before the last import back, then forgets that copy
+	public undoImport(): Observable<null> {
+		return from(this.dbContext.importSnapshotCollection.get<IImportSnapshot>(IMPORT_SNAPSHOT_ID)).pipe(
+			switchMap(snapshot => this.replaceData(snapshot.backup)),
+			switchMap(() => this.dbContext.importSnapshotCollection.reset())
+		);
+	}
 
-			if (fileContent == null || fileContent == '') {
-				this.debug += 'IMPORT DATA MANUAL --> Wrong data format';
-				return of(null)
-			}
+	// An empty phone (a new one, before its first import) has nothing to go back to: no copy then
+	private saveImportSnapshot(current: IBackup): Observable<null> {
+		const empty = (current.days || []).length === 0 && (current.symptoms || []).length === 0
+			&& (current.customTypes || []).length === 0;
+		return this.dbContext.importSnapshotCollection.reset().pipe(
+			switchMap(() => empty ? of(null) : from(this.dbContext.importSnapshotCollection.put<IImportSnapshot>({
+				_id: IMPORT_SNAPSHOT_ID,
+				date: new Date().toISOString(),
+				backup: JSON.stringify(current)
+			})).pipe(map(() => null)))
+		);
+	}
 
-			this.daysService.reset().subscribe(
-				() => {
-					this.loadContent(fileContent as string);
-				},
-				error => {
-					this.debug += 'IMPORT DATA MANUAL' + error + ' --> ' + error.message;
-					return of(null);
-				}
-			);
+	// Completes once everything is written, fails at the first step which can't be
+	private replaceData(content: string): Observable<null> {
+		let backup: IBackup;
+		try {
+			backup = JSON.parse(content);
+		} catch (error) {
+			return throwError(error);
+		}
+		// Without the revisions of the database they come from, refused by an empty one (the backup files have none, the
+		// copy made before an import has them)
+		const withoutRevision = <T>(doc: T): T => {
+			const copy = { ...doc };
+			delete copy['_rev'];
+			return copy;
 		};
+		// One document per id, the first one, as the database keeps it (a second one is refused, which fails the import)
+		const firstOfEachId = <T>(docs: T[]): T[] => {
+			const ids = new Set<string>();
+			return docs.filter(doc => {
+				const id = doc != null ? doc['_id'] : null;
+				if (id == null) {
+					return true;
+				}
+				const first = !ids.has(id);
+				ids.add(id);
+				return first;
+			});
+		};
+		const days = firstOfEachId((backup.days || []).map(withoutRevision));
+		days.forEach(day => day.detailedDate = getDetailedDate(moment(day.date).format('YYYY-MM-DD')));
+		return this.daysService.reset().pipe(
+			switchMap(() => this.daysService.importDays(days)),
+			// The symptoms of the backup only: the ones of the phone absent from it are removed
+			switchMap(() => this.symptomsService.replaceSymptoms(firstOfEachId((backup.symptoms || []).map(withoutRevision)))),
+			switchMap(() => this.globalService.loadSymptoms()),
+			// The types of the backup replace the current ones (see importCustomTypes for the backups without types)
+			switchMap(() => this.customTypesService.importCustomTypes(backup.customTypes, days)),
+			switchMap(() => backup.settings == null ? of(null) : this.settingsService.editSettings(backup.settings).pipe(
+				tap(settings => this.applySettings(backup.settings, settings))
+			)),
+			map(() => null)
+		);
+	}
 
-		reader.readAsText(selectedFile);
-
-		return of(null);
+	private applySettings(imported: ISettings, settings: ISettings): void {
+		this.globalService.language = imported.language;
+		this.globalService.targetSymptomKey = imported.targetSymptomKey;
+		this.globalService.darkMode = settings.darkMode;
+		this.globalService.landscapeMode = settings.landscapeMode;
+		this.globalService.uiVersion = settings.uiVersion;
+		this.globalService.sleepChartMode = settings.sleepChartMode;
+		this.globalService.showCorrelations = settings.showCorrelations;
+		this.globalService.missingIntensityAsZero = settings.missingIntensityAsZero;
+		this.globalService.eventPalettes = settings.eventColors;
+		this.translocoService.setActiveLang(imported.language);
 	}
 
 	public importDataNative(isAuto?: boolean): Observable<null> {
@@ -124,13 +190,7 @@ export class ImporterExporterService {
 						}
 						return fileContent;
 					}),
-					switchMap(content => {
-						return this.daysService.reset().pipe(map(() => content));
-					}),
-					map(content => {
-						this.loadContent(content);
-						return null;
-					}),
+					switchMap(content => this.importBackup(content)),
 					catchError(error => {
 						this.debug += 'IMPORT DATA NATIVE ERROR --> ' + error;
 						return of(null);

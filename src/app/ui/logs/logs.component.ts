@@ -9,7 +9,6 @@ import { GlobalService } from 'src/app/infra/global.service';
 import { TranslocoService } from '@ngneat/transloco';
 import { LogsService } from 'src/app/infra/logs.service';
 import { DialogConfirmComponent } from '../dialog/dialog-confirm';
-import { BottomSheetConfirmComponent } from '../bottom-sheet/bottom-sheet-confirm';
 
 import { getSortOrder } from 'src/app/util/array.utils';
 import { LogHistoryViewModel } from 'src/app/models/log-history.view.model';
@@ -39,17 +38,12 @@ export class LogsComponent implements OnInit {
 		private snackBar: MatSnackBar
 	) {
 		this.logs = new Array<LogHistoryViewModel>();
-		this.logs$ = new BehaviorSubject<LogHistoryViewModel[]>(new Array<LogHistoryViewModel>());
+		// null until computed from the days: the mock-up of the page meanwhile
+		this.logs$ = new BehaviorSubject<LogHistoryViewModel[]>(null);
 	}
 
 	public ngOnInit(): void {
-		this.logsService.getLogs().subscribe(
-			logs => {
-				logs.forEach(log => {
-					this.logs.push(new LogHistoryViewModel(log));
-				});
-				this.logs$.next(this.logs.sort(getSortOrder("lastEntry", true)));
-			});
+		this.refreshLogsList();
 	}
 
 	public toggleEditable(meds: LogHistoryViewModel[], med: LogHistoryViewModel): void {
@@ -127,7 +121,8 @@ export class LogsComponent implements OnInit {
 		});
 	}
 
-	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion)
+	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion). The list is computed from the
+	// days each time now: it only reads it again, kept so that the classic interface doesn't change
 	public openRefreshDialog(): void {
 		this.dialog.open(DialogConfirmComponent, {
 			autoFocus: false,
@@ -145,25 +140,8 @@ export class LogsComponent implements OnInit {
 		});
 	}
 
-	// V2: button of the header, confirmation in a sheet
-	public openRefreshSheet(): void {
-		this.bottomSheet.open(BottomSheetConfirmComponent, {
-			panelClass: 'event-bottom-sheet',
-			data: {
-				icon: 'sync',
-				title: 'LOGS_REFRESH_DIALOG_TITLE',
-				content: ['LOGS_REFRESH_DIALOG_CONTENT_1', 'LOGS_REFRESH_DIALOG_CONTENT_2']
-			}
-		}).afterDismissed().subscribe(response => {
-			if (response == null || response.answer !== 'yes') {
-				return;
-			}
-			this.refreshLogsList();
-		});
-	}
-
 	private refreshLogsList(): void {
-		this.logsService.refreshLogs().subscribe(logs => {
+		this.logsService.getLogs().subscribe(logs => {
 			this.logs = logs.map(l => new LogHistoryViewModel(l)).sort(getSortOrder("lastEntry", true));
 			this.logs$.next(this.logs);
 		});

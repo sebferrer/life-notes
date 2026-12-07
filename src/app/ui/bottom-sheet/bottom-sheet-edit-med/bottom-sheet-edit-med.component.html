@@ -15,7 +15,8 @@
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                     <mat-label>{{ t('TABLE_DOSAGE') }} (mg)</mat-label>
-                    <input matInput type="number" [(ngModel)]="data.quantity" required>
+                    <!-- Optional, and as typed in the timeline: "500", "0,5", "10ml" -->
+                    <input matInput [(ngModel)]="data.quantity">
                 </mat-form-field>
             </div>
 

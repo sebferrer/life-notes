@@ -19,8 +19,4 @@ export class AboutComponent implements OnInit {
         this.reviewService.openStorePage();
     }
 
-    public openKofi(): void {
-        window.open('https://ko-fi.com/kimida', '_blank');
-    }
-
 }

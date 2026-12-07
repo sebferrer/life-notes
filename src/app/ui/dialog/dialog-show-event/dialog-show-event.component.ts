@@ -3,6 +3,7 @@ import { MatBottomSheetRef, MAT_BOTTOM_SHEET_DATA } from '@angular/material/bott
 import { ICustomEvent } from 'src/app/models/customEvent.model';
 import { IDetailedDate } from 'src/app/models/detailed.date';
 import { GlobalService } from 'src/app/infra/global.service';
+import { MED_UNIT, medDoseValue } from 'src/app/models/med.model';
 
 export interface IDialogData {
 	date: string;
@@ -33,6 +34,16 @@ export class DialogShowEventComponent {
 
 	public onDeleteClick(): void {
 		this.bottomSheetRef.dismiss({ 'answer': 'delete', 'type': this.data.customEvent.type });
+	}
+
+	// Dose of a medication: its value and its unit, the text typed alone ("10ml"), null without dose
+	public get medDose(): { value: string, unit: string } {
+		const quantity = this.data.customEvent.quantity;
+		const value = medDoseValue(quantity);
+		if (value == null) {
+			return null;
+		}
+		return typeof value === 'number' ? { value: String(quantity).trim(), unit: MED_UNIT } : { value, unit: '' };
 	}
 
 	public getPainValue(pain: number): number {

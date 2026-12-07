@@ -3,7 +3,9 @@ import { EDGE_V1, RICH_V2, V037, CUSTOM_TYPES, expectedCounts } from './support/
 import { V1_SETTINGS_KEYS, VERSION_KEY, diff, diffDocs, pick, summary } from './support/compare';
 
 // What an import does to a phone that already holds data, the other ways to save and import (advanced settings), and
-// the imports that don't happen (cancelled, refused): the V2 must do exactly what the V1 does.
+// the imports that don't happen (cancelled, refused): the V2 must do exactly what the V1 does, except for the symptoms.
+// Since 2026-11-28 the V2 gives the phone the symptoms of the backup only (the V1 adds them to the ones of the phone,
+// and keeps the name of the phone for a symptom of both): an import puts the phone in the state of the backup.
 
 function check(label: string, differences: string[]): void {
 	expect.soft(differences, `${label}: ${summary(differences)}`).toEqual([]);
@@ -18,26 +20,40 @@ const RENAMED = (() => {
 
 const SYMPTOMS_AFTER = new Set([...EDGE_V1.backup.symptoms.map(s => s._id), ...RENAMED.backup.symptoms.map(s => s._id)]).size;
 
+// Symptoms of a phone after an import: the ones of the backup in the V2, added to the ones of the phone in the V1
+function symptomsAfter(p: Phone, phoneSymptoms: { _id: string }[], backupSymptoms: { _id: string }[]): number {
+	return new Set([...(p.version === 'v1' ? phoneSymptoms : []), ...backupSymptoms].map(s => s._id)).size;
+}
+
+function ids(symptoms: { _id: string }[]): string[] {
+	return Array.from(new Set(symptoms.map(s => s._id))).sort();
+}
+
 test.describe('Import into a phone that has data', () => {
 
-	test('the days are replaced, the symptoms added, as in the V1', async ({ phone }) => {
+	test('the days are replaced as in the V1, the symptoms become the ones of the backup', async ({ phone }) => {
 		const run = async (p: Phone) => {
 			await p.firstLaunch('fr');
 			await p.importBackup(EDGE_V1.name, EDGE_V1.text, expectedCounts(EDGE_V1));
-			await p.importBackup(RENAMED.name, RENAMED.text, { days: RENAMED.backup.days.length, symptoms: SYMPTOMS_AFTER, language: 'fr' });
+			await p.importBackup(RENAMED.name, RENAMED.text, { days: RENAMED.backup.days.length,
+				symptoms: symptomsAfter(p, EDGE_V1.backup.symptoms, RENAMED.backup.symptoms), language: 'fr' });
 			return (await p.exportBackup()).json;
 		};
 		const [e1, e2] = await Promise.all([run(await phone('phone-v1', 'v1')), run(await phone('phone-v2', 'v2'))]);
 
 		check('V2 vs V1: days', diffDocs('days', e1.days, e2.days));
-		check('V2 vs V1: symptoms', diffDocs('symptoms', e1.symptoms, e2.symptoms));
 		// lastWeeklyReminder and lastInstall come from the phone (see v1-backups.spec.ts)
 		const compared = V1_SETTINGS_KEYS.filter(key => key !== 'lastWeeklyReminder' && key !== VERSION_KEY);
 		check('V2 vs V1: settings', diff(pick(e1.settings, compared), pick(e2.settings, compared)));
-		// What both versions do: only the days of the backup, the symptoms of the phone kept (with their name)
+		// Both versions: only the days of the backup
 		check('days of the backup', diffDocs('days', RENAMED.backup.days, e2.days));
-		expect.soft(e2.symptoms.find(s => s.key === 'migraine').label).toBe('Migraine');
-		expect.soft(e2.symptoms.map(s => s.key)).toEqual(expect.arrayContaining(['jamais_utilise', 'vertiges']));
+		// The V1 keeps the symptoms of the phone (with their name) and adds the others: SYMPTOMS_AFTER of them
+		expect.soft(e1.symptoms.length).toBe(SYMPTOMS_AFTER);
+		expect.soft(e1.symptoms.find(s => s.key === 'migraine').label).toBe('Migraine');
+		// The V2: the symptoms of the backup, as they are in it (the name changed in the backup included)
+		check('V2: symptoms of the backup', diffDocs('symptoms', RENAMED.backup.symptoms, e2.symptoms));
+		expect.soft(ids(e2.symptoms)).toEqual(ids(RENAMED.backup.symptoms));
+		expect.soft(e2.symptoms.find(s => s.key === 'migraine').label).toBe('Migraine (renommée dans la sauvegarde)');
 	});
 
 	// The backup has no types and no custom entry: no type of the phone is kept (see v2-backups.spec.ts for a backup
@@ -49,13 +65,13 @@ test.describe('Import into a phone that has data', () => {
 			if (p.version === 'v2') {
 				await p.waitForStableData(d => d.customTypes.length === CUSTOM_TYPES.length);
 			}
-			const symptoms = new Set([...RICH_V2.backup.symptoms, ...V037.backup.symptoms].map(s => s._id)).size;
+			const symptoms = symptomsAfter(p, RICH_V2.backup.symptoms, V037.backup.symptoms);
 			await p.importBackup(V037.name, V037.text, { days: V037.backup.days.length, symptoms, language: 'fr' });
 			return { exported: (await p.exportBackup()).json, dump: await p.dump() };
 		};
 		const [r1, r2] = await Promise.all([run(await phone('phone-v1', 'v1')), run(await phone('phone-v2', 'v2'))]);
 		check('V2 vs V1: days', diffDocs('days', r1.exported.days, r2.exported.days));
-		check('V2 vs V1: symptoms', diffDocs('symptoms', r1.exported.symptoms, r2.exported.symptoms));
+		check('V2: symptoms of the backup', diffDocs('symptoms', V037.backup.symptoms, r2.exported.symptoms));
 		check('days of the backup', diffDocs('days', V037.backup.days, r2.exported.days));
 		expect.soft(r2.exported.customTypes).toEqual([]);
 		expect.soft(r2.dump.customTypes).toEqual([]);
@@ -105,13 +121,13 @@ test.describe('Advanced settings', () => {
 
 			// Forced import of the 0.3.7 backup
 			await p.page.locator('#file-force-import').setInputFiles({ name: V037.name, mimeType: 'application/json', buffer: Buffer.from(V037.text) });
-			const symptoms = new Set([...EDGE_V1.backup.symptoms, ...V037.backup.symptoms].map(s => s._id)).size;
+			const symptoms = symptomsAfter(p, EDGE_V1.backup.symptoms, V037.backup.symptoms);
 			await p.confirmImport({ days: V037.backup.days.length, symptoms, language: 'fr' });
 			return (await p.exportBackup()).json;
 		};
 		const [e1, e2] = await Promise.all([run(await phone('phone-v1', 'v1')), run(await phone('phone-v2', 'v2'))]);
 		check('forced import, V2 vs V1: days', diffDocs('days', e1.days, e2.days));
-		check('forced import, V2 vs V1: symptoms', diffDocs('symptoms', e1.symptoms, e2.symptoms));
+		check('forced import, V2: symptoms of the backup', diffDocs('symptoms', V037.backup.symptoms, e2.symptoms));
 		check('forced import: days of the backup', diffDocs('days', V037.backup.days, e2.days));
 	});
 });

@@ -6,7 +6,7 @@ $custom-typography: mat-typography-config(
 );
 @include mat-core($custom-typography);
 */
-/* @import '~material-design-icons/iconfont/material-icons.css'; */
+/* Fonts (Roboto, Material Icons): embedded in src/assets/fonts, loaded by index.html */
 
 @import '~@angular/material/theming';
 @include mat-core();

@@ -9,22 +9,19 @@ import { Collection } from './collection';
 export class DbContext {
 	public readonly daysCollection: Collection;
 	public readonly symptomsCollection: Collection;
-	public readonly medsCollection: Collection;
-	public readonly logsCollection: Collection;
-	public readonly sportsCollection: Collection;
-	public readonly mealsCollection: Collection;
 	public readonly customTypesCollection: Collection;
 	public readonly settingsCollection: Collection;
+	// The data as it was before the last import, to undo it (ImporterExporterService)
+	public readonly importSnapshotCollection: Collection;
 
 	constructor(zone: NgZone) {
 		this.daysCollection = new Collection('days', zone);
 		this.symptomsCollection = new Collection('symptoms', zone);
-		this.medsCollection = new Collection('meds', zone);
-		this.logsCollection = new Collection('logs', zone);
-		this.sportsCollection = new Collection('sports', zone);
-		this.mealsCollection = new Collection('meals', zone);
+		// The databases 'meds', 'logs', 'sports' and 'meals' of the former versions are no longer opened: these lists are
+		// computed from the days (entry-history.model.ts). Their content stays on the phone, unused.
 		this.customTypesCollection = new Collection('customTypes', zone);
 		this.settingsCollection = new Collection('settings', zone);
+		this.importSnapshotCollection = new Collection('importSnapshot', zone);
 	}
 
 	public asArrayObservable<T>(dbSet: Promise<{ rows: { doc: T }[] }>): Observable<T[]> {

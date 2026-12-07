@@ -47,7 +47,7 @@
     text-align: center;
 }
 
-.kofi-button {
+.support-button {
     margin-top: 15px;
     display: inline-flex;
     align-items: center;
@@ -56,15 +56,15 @@
     font-size: 1em;
 }
 
-// Rate the app and the coffee side by side, as two tiles of the same size: the icon above its label leaves the
-// whole width to the label, which only goes on two lines in the longest languages on a narrow phone
+// The rate button as a tile: the icon above its label leaves the whole width to the label, which only goes on two
+// lines in the longest languages on a narrow phone
 .support-buttons {
     display: flex;
     justify-content: center;
     gap: 10px;
     margin-top: 15px;
 
-    .kofi-button {
+    .support-button {
         flex: 1 1 0;
         min-width: 0;
         max-width: 180px;
@@ -85,7 +85,7 @@
     }
 }
 
-.coffee-icon {
+.support-icon {
     font-size: 24px;
     width: 24px;
     height: 24px;

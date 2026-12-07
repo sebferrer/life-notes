@@ -15,6 +15,7 @@ import { BottomSheetAutoOverviewHelpComponent } from '../bottom-sheet/bottom-she
 import { BottomSheetExportPdfComponent } from '../bottom-sheet/bottom-sheet-export-pdf';
 import { BottomSheetExportCsvComponent } from '../bottom-sheet/bottom-sheet-export-csv';
 import { BottomSheetCorrelationsWarningComponent } from '../bottom-sheet/bottom-sheet-correlations-warning';
+import { BottomSheetConfirmComponent } from '../bottom-sheet/bottom-sheet-confirm';
 import { DialogSelectBackupComponent } from '../dialog/dialog-select-backup';
 import { DialogInfoComponent } from '../dialog/dialog-info';
 import { BackupService } from 'src/app/infra/backup.service';
@@ -59,6 +60,7 @@ export class SettingsComponent implements OnInit {
 	public dailyReminder: boolean;
 	public painPalette: string;
 	public autoCalculateOverview: boolean;
+	public missingIntensityAsZero = true;
 	public selectedTimePicker: string;
 	public darkMode: boolean;
 	public landscapeMode: boolean;
@@ -92,6 +94,8 @@ export class SettingsComponent implements OnInit {
 	];
 
 	public debug = 'no error';
+	// The data of before the last import, which can be put back: its date, null without any
+	public importSnapshot: { date: string } = null;
 	public backupData = '';
 	public generateData = false;
 	@ViewChild('jsonBackupTextArea')
@@ -143,6 +147,7 @@ export class SettingsComponent implements OnInit {
 			this.dailyReminder = settings.dailyReminder;
 			this.painPalette = settings.painPalette;
 			this.autoCalculateOverview = settings.autoCalculateOverview;
+			this.missingIntensityAsZero = settings.missingIntensityAsZero !== false;
 			this.selectedTimePicker = settings.timePicker || 'material';
 			// GlobalService may not be initialized yet when the app is opened on this page
 			this.darkMode = !!settings.darkMode;
@@ -153,6 +158,7 @@ export class SettingsComponent implements OnInit {
 			this.eventPalettes = completeEventPalettes(settings.eventColors);
 			this.reviewPromptDate = settings.reviewPromptDate || 0;
 		});
+		this.loadImportSnapshot();
 	}
 
 	public setActiveLanguage(): void {
@@ -203,6 +209,20 @@ export class SettingsComponent implements OnInit {
 
 	public setAutoCalculateOverview(): void {
 		this.settingsService.setAutoCalculateOverview(this.autoCalculateOverview).subscribe();
+	}
+
+	public setMissingIntensityAsZero(): void {
+		this.settingsService.setMissingIntensityAsZero(this.missingIntensityAsZero).subscribe();
+	}
+
+	// What a day without intensity becomes, on or off
+	public openMissingIntensityHelp(): void {
+		this.openInfoBottomSheet('MISSING_INTENSITY_HELP_TITLE', [
+			'MISSING_INTENSITY_HELP_CONTENT_1',
+			'MISSING_INTENSITY_HELP_CONTENT_2',
+			'MISSING_INTENSITY_HELP_CONTENT_3',
+			'MISSING_INTENSITY_HELP_CONTENT_4'
+		]);
 	}
 
 	public setTimePicker(): void {
@@ -374,14 +394,70 @@ export class SettingsComponent implements OnInit {
 				if (response == null || response.answer !== 'yes') {
 					return;
 				}
-				this.importerExporterService.importDataWeb(event).subscribe(() => { });
-				this.debug = this.importerExporterService.debug;
-				this.snackBar.open(this.translocoService.translate('DATA_IMPORT_SNACKBAR_SUCCESS'),
-					this.translocoService.translate('CLOSE'),
-					{ duration: 2000 });
+				this.runImport(fileContent);
 			});
 		};
 		reader.readAsText(selectedFile);
+	}
+
+	// The success once everything is written, else the failure: the data of before is then back. The message keeps its
+	// button "Close": an "Undo" in its place would be tapped by habit (the undo is a row of the section, in V2)
+	private runImport(content: string): void {
+		this.importerExporterService.importBackup(content).subscribe(
+			() => {
+				this.debug = this.importerExporterService.debug;
+				this.loadImportSnapshot();
+				this.snackBar.open(this.translocoService.translate('DATA_IMPORT_SNACKBAR_SUCCESS'),
+					this.translocoService.translate('CLOSE'),
+					{ duration: 2000 });
+			},
+			error => {
+				this.debug = this.importerExporterService.debug;
+				this.showImportError(error != null && error.restoreFailed ? 'IMPORT_ERROR_RESTORE_FAILED' : 'IMPORT_ERROR_FAILED');
+			}
+		);
+	}
+
+	private loadImportSnapshot(): void {
+		this.importerExporterService.getImportSnapshot().subscribe(snapshot => this.importSnapshot = snapshot);
+	}
+
+	// Date of the import in the words of the language: "28 nov. 2026"
+	public get importSnapshotDate(): { day: number, month: string, year: number } {
+		const date = new Date(this.importSnapshot.date);
+		return {
+			day: date.getDate(),
+			month: this.translocoService.translate('MONTH-SHORT-' + (date.getMonth() + 1)),
+			year: date.getFullYear()
+		};
+	}
+
+	// Row of the section (V2): confirmed in a sheet, the entries made since the import being lost
+	public openUndoImportSheet(): void {
+		this.bottomSheet.open(BottomSheetConfirmComponent, {
+			panelClass: 'event-bottom-sheet',
+			data: {
+				icon: 'undo',
+				title: 'UNDO_IMPORT_TITLE',
+				content: ['UNDO_IMPORT_CONTENT_1', 'UNDO_IMPORT_CONTENT_2']
+			}
+		}).afterDismissed().subscribe(response => {
+			if (response == null || response.answer !== 'yes') {
+				return;
+			}
+			this.undoImport();
+		});
+	}
+
+	private undoImport(): void {
+		this.importerExporterService.undoImport().subscribe(
+			() => {
+				this.importSnapshot = null;
+				this.snackBar.open(this.translocoService.translate('UNDO_IMPORT_DONE'),
+					this.translocoService.translate('CLOSE'), { duration: 3000 });
+			},
+			() => this.showImportError('UNDO_IMPORT_FAILED')
+		);
 	}
 
 	public importDataNative(auto?: boolean): void {
@@ -392,11 +468,10 @@ export class SettingsComponent implements OnInit {
 			if (response == null || response.answer !== 'yes') {
 				return;
 			}
-			this.importerExporterService.importDataNative(auto).subscribe(() => { });
-			this.debug = this.importerExporterService.debug;
-			this.snackBar.open(this.translocoService.translate('DATA_IMPORT_SNACKBAR_SUCCESS'),
-				this.translocoService.translate('CLOSE'),
-				{ duration: 2000 });
+			this.importerExporterService.importDataNative(auto).subscribe(() => {
+				this.debug = this.importerExporterService.debug;
+				this.loadImportSnapshot();
+			});
 		});
 	}
 
@@ -420,6 +495,7 @@ export class SettingsComponent implements OnInit {
 		});
 	}
 
+	// Without the checks of the file: if it can't be imported, the data of before is put back
 	public forceImportDataWeb(event: any): void {
 		const selectedFile = event.target.files[0];
 		if (!selectedFile) {
@@ -432,11 +508,9 @@ export class SettingsComponent implements OnInit {
 			if (response == null || response.answer !== 'yes') {
 				return;
 			}
-			this.importerExporterService.importDataWeb(event).subscribe(() => { });
-			this.debug = this.importerExporterService.debug;
-			this.snackBar.open(this.translocoService.translate('DATA_IMPORT_SNACKBAR_SUCCESS'),
-				this.translocoService.translate('CLOSE'),
-				{ duration: 2000 });
+			const reader = new FileReader();
+			reader.onload = (readerLoadEvent: any) => this.runImport(readerLoadEvent.target.result as string);
+			reader.readAsText(selectedFile);
 		});
 	}
 

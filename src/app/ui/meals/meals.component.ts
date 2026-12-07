@@ -4,7 +4,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MealsService } from 'src/app/infra/meals.service';
 import { DialogConfirmComponent } from '../dialog/dialog-confirm';
-import { BottomSheetConfirmComponent } from '../bottom-sheet/bottom-sheet-confirm';
 
 import { getSortOrder } from 'src/app/util/array.utils';
 import { MealHistoryViewModel } from 'src/app/models/meal-history.view.model';
@@ -30,22 +29,12 @@ export class MealsComponent implements OnInit {
 		private bottomSheet: MatBottomSheet
 	) {
 		this.meals = new Array<MealHistoryViewModel>();
-		this.meals$ = new BehaviorSubject<MealHistoryViewModel[]>(new Array<MealHistoryViewModel>());
+		// null until computed from the days: the mock-up of the page meanwhile
+		this.meals$ = new BehaviorSubject<MealHistoryViewModel[]>(null);
 	}
 
 	public ngOnInit(): void {
-		this.mealsService.getMeals().subscribe(
-			meals => {
-				// The meals entered before this list existed are only in the days: built from them the first time
-				if (meals.length === 0) {
-					this.refreshMealsList();
-					return;
-				}
-				meals.forEach(meal => {
-					this.meals.push(new MealHistoryViewModel(meal));
-				});
-				this.meals$.next(this.meals.sort(getSortOrder("lastEntry", true)));
-			});
+		this.refreshMealsList();
 	}
 
 	public openEditDialog(meal: MealHistoryViewModel): void {
@@ -115,7 +104,8 @@ export class MealsComponent implements OnInit {
 		});
 	}
 
-	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion)
+	// V1: floating button, confirmation in a dialog (see GlobalService.uiVersion). The list is computed from the
+	// days each time now: it only reads it again, kept so that the classic interface doesn't change
 	public openRefreshDialog(): void {
 		this.dialog.open(DialogConfirmComponent, {
 			autoFocus: false,
@@ -133,25 +123,8 @@ export class MealsComponent implements OnInit {
 		});
 	}
 
-	// V2: button of the header, confirmation in a sheet
-	public openRefreshSheet(): void {
-		this.bottomSheet.open(BottomSheetConfirmComponent, {
-			panelClass: 'event-bottom-sheet',
-			data: {
-				icon: 'sync',
-				title: 'MEALS_REFRESH_DIALOG_TITLE',
-				content: ['MEALS_REFRESH_DIALOG_CONTENT_1', 'MEALS_REFRESH_DIALOG_CONTENT_2']
-			}
-		}).afterDismissed().subscribe(response => {
-			if (response == null || response.answer !== 'yes') {
-				return;
-			}
-			this.refreshMealsList();
-		});
-	}
-
 	private refreshMealsList(): void {
-		this.mealsService.refreshMeals().subscribe(meals => {
+		this.mealsService.getMeals().subscribe(meals => {
 			this.updateMealsList(meals);
 		});
 	}

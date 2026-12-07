@@ -31,13 +31,10 @@
         <div class="section support-section">
             <h4 class="section-title" transloco="ABOUT_SUPPORT"></h4>
             <div class="support-buttons">
-                <button mat-raised-button color="primary" class="kofi-button rate-button" (click)="rateApp()">
-                    <mat-icon class="coffee-icon">star_rate</mat-icon>
+                <!-- Never a donation link: Google Play forbids payments outside its own billing -->
+                <button mat-raised-button color="primary" class="support-button rate-button" (click)="rateApp()">
+                    <mat-icon class="support-icon">star_rate</mat-icon>
                     <span transloco="RATE_APP"></span>
-                </button>
-                <button mat-raised-button color="primary" class="kofi-button" (click)="openKofi()">
-                    <mat-icon class="coffee-icon">local_cafe</mat-icon>
-                    <span transloco="ABOUT_KOFI_BUTTON"></span>
                 </button>
             </div>
         </div>
